@@ -223,8 +223,8 @@ export default function FileTree({ root, ...props }: Props & { root: string }) {
       </>}
     </div>, document.body)}
     {deleting && <AlertDialog open onOpenChange={() => setDeleting(undefined)}>
-      <AlertDialogContent title={deleting.folder ? '将文件夹移到废纸篓？' : '将文件移到废纸篓？'}
-        description={`「${deleting.path}」${deleting.folder ? '及其全部内容' : ''}将被移到废纸篓，未保存的修改将丢失。`}
+      <AlertDialogContent title={deleting.folder ? '将文件夹及其全部内容移到废纸篓？' : '将文件移到废纸篓？'}
+        description={`「${deleting.path}」中未保存的修改将丢失。`}
         action="移到废纸篓" onConfirm={() => editEntry(deleting.path, { type: 'delete' })} />
     </AlertDialog>}
   </>
@@ -298,7 +298,7 @@ function TreeFolder({ name, path, entries, ...props }: FolderProps) {
           <FileText /><FileName name={item.name} />
         </button>
       ))}
-      {!entries.length && !creating && <p className="no-results">
+      {!entries.length && !creating && <p className="no-results" role="status">
         {query && !path ? '没有匹配的文件或文件夹' : '空文件夹'}
       </p>}
     </div>}

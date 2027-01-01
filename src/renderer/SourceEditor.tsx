@@ -110,7 +110,7 @@ export default function SourceEditor(props: Props) {
         editing.of(permissions(busy)), history(), EditorView.lineWrapping, EditorState.tabSize.of(2),
         EditorView.contentAttributes.of({ 'aria-label': headerOnly ? 'YAML 文档头' : 'Markdown 源码', spellcheck: 'false' }),
         headerOnly ? [yamlLanguage, placeholder('YAML 文档头')] : [
-          lineNumbers(), placeholder('从这里开始写 Markdown…'),
+          lineNumbers(),
           syntax.of(latest.current.frontmatter ? withFrontmatter : plain),
           keymap.of([
             { key: 'Mod-b', run: wrap('**') },

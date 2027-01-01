@@ -129,7 +129,7 @@ export default function ModelPicker({ models }: { models: Models }) {
               <button title="刷新模型列表" onClick={refresh}><RotateCw /></button>
             </div>
             <div className="model-list" role="radiogroup" aria-label="Codex 模型">
-              {!matches.length && <p>未找到匹配的模型</p>}
+              {!matches.length && <p role="status">没有匹配的模型</p>}
               {matches.map(m => <div className="model-row" key={m.model}>
                 <button role="radio" aria-checked={m.model === current.model} onClick={() => choose(m)}
                   onKeyDown={e => { if (e.key === 'ArrowRight') choose(m) }}>

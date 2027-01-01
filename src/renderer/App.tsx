@@ -90,6 +90,7 @@ function Divider({ side }: { side: 'left' | 'right' }) {
 export default function App() {
   const files = useWorkspace()
   const { workspace, tabs, tab, path, draft, busy, dirty, saving, error, preview } = files
+  const hasText = !!draft && /\S/.test(draft.text)
   const [query, setQuery] = useState('')
   const [reference, setReference] = useState<{ source?: number; target: string }>()
   const chatTab = !reference || (!busy && reference.target !== path) ? tab
@@ -432,10 +433,10 @@ export default function App() {
       <aside id="workspace-files" className="files" aria-label={searching ? '全局搜索' : '工作区文件'} hidden={!left}>
         <WorkspaceSwitcher files={files} open={switching && left && !settings} onOpenChange={setSwitching}
           choose={chooseWorkspace} />
-        <WorkspaceSearch key={workspace?.root} files={files} visible={left && searching} input={searchInput}
+        <WorkspaceSearch key={workspace?.root} files={files} visible={!!workspace && left && searching} input={searchInput}
           replacing={replacing} setReplacing={setReplacing}
           open={(target, hit) => open(target, false, hit)} />
-        {!searching && <label className="search">
+        {workspace && !searching && <label className="search">
           <Search size={16} />
           <input type="search" aria-label="搜索文件" placeholder="搜索文件" value={query}
             onChange={e => setQuery(e.target.value)} />
@@ -473,7 +474,7 @@ export default function App() {
           <p>{error}</p>
           {dirty ? <AlertDialog>
             <AlertDialogTrigger disabled={busy || saving}>放弃修改</AlertDialogTrigger>
-            <AlertDialogContent title="放弃未保存的修改？" description="未保存的修改将丢失，此操作无法撤销。"
+            <AlertDialogContent title="放弃未保存的修改？" description={`将重新载入「${path}」，此操作无法撤销。`}
               action="放弃修改" onConfirm={files.discard} />
           </AlertDialog> : <button title="关闭提示" onClick={files.dismiss}><X /></button>}
         </div>}
@@ -493,7 +494,7 @@ export default function App() {
                     article.current?.querySelector<HTMLElement>('[contenteditable=true]')?.focus()
                 }} />
             </div>
-            {item.sourceOnly && <p className="source-hint" role="status">富文本编辑可能改变原文格式，已切换到源码编辑。</p>}
+            {item.sourceOnly && <p className="source-hint" role="status">为保留原文格式，已切换到源码模式。</p>}
             <MarkdownEditor key={item.revision} mode={item.mode} busy={busy || !current} text={item.draft.text}
               match={current ? match : undefined} onReveal={found => found ? setMatch(undefined) : files.setMode('源码')}
               onChange={current ? text => files.update({ text }) : ignore} onSelect={current ? setSelection : ignore}
@@ -503,31 +504,31 @@ export default function App() {
         {preview && <Changes key={`${tab?.id}-${tab?.reviews?.indexOf(preview)}`} review={preview} />}
         {draft ? (
           <footer>
-            <span>{saving ? '保存中…' : dirty ? '未保存' : '已保存到本地'}</span>
+            <span role="status">{saving ? '保存中…' : dirty ? '未保存' : null}</span>
             <span>{Array.from(draft.text).length} 字符</span>
           </footer>
         ) : (
           <div className="empty">
-            <img src={icon} width={48} height={48} alt="Sprig" />
-            <h2>{workspace?.name || (busy ? '正在打开工作区…' : '选择工作区')}</h2>
-            {workspace && <p title={workspace.root}>{workspace.root}</p>}
+            <img src={icon} width={48} height={48} alt="" />
+            <h2 title={workspace?.root}>{workspace?.name ?? (busy ? '正在打开工作区…' : '未打开工作区')}</h2>
             {workspace && <button className="primary" disabled={busy} onClick={() => open('', true)}>
               <FilePlus />新建文档
             </button>}
-            <button disabled={busy || saving || !window.sprig} onClick={() => chooseWorkspace('browse')}><FolderOpen />打开其他文件夹…</button>
+            <button className={workspace ? undefined : 'primary'} disabled={busy || saving || !window.sprig}
+              onClick={() => chooseWorkspace('browse')}><FolderOpen />打开文件夹…</button>
           </div>
         )}
       </main>
       {leaving !== undefined && <AlertDialog open onOpenChange={() => setLeaving(undefined)}>
-        <AlertDialogContent title="放弃修改并关闭文档？"
+        <AlertDialogContent title="关闭文档？"
           description={`「${tabs.find(item => item.id === leaving)?.path}」中未保存的修改将丢失。`}
-          action="放弃修改" onConfirm={() => files.close(leaving)} />
+          action="放弃修改并关闭" onConfirm={() => files.close(leaving)} />
       </AlertDialog>}
       {drawer && <button className="backdrop" tabIndex={-1} aria-label="关闭侧栏" onClick={() => setDrawer(undefined)} />}
       {workspace && <ChatFiles workspace={workspace} open={openReference}>
         {[undefined, ...tabs].map(item =>
           <Assistant models={models} key={item?.id ?? workspace.root} visible={right && item === chatTab}
-            documentKey={`chat:${workspace.root}/${item?.path ?? ''}`} currentPath={path}
+            documentKey={`chat:${workspace.root}/${item?.path ?? ''}`} currentPath={path} hasText={hasText}
             context={() => ({
               root: workspace.root,
               current: tab && { ...tab.draft, path: tab.path },

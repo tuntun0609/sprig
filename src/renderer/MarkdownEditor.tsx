@@ -50,7 +50,7 @@ const extensions = [
   TaskList, TaskItem.configure({ nested: true }),
   ...details,
   TableKit.configure({ table: { renderWrapper: true } }),
-  Placeholder.configure({ placeholder: '从这里开始写作，输入 / 插入内容…' }),
+  Placeholder.configure({ placeholder: '输入 / 插入内容' }),
   Markdown.configure({ markedOptions: { gfm: true } })
 ]
 

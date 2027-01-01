@@ -119,6 +119,7 @@ async function run(wc) {
     }
   }
   const dirty = 'document.querySelector("footer")?.innerText.includes("未保存")'
+  const clean = 'document.querySelector("footer [role=status]")?.textContent === ""'
   await wait('document.querySelector(".workspace-trigger")?.innerText.includes("山野手记")')
   const originalIcon = await icon('.workspace-trigger')
   await manage()
@@ -229,7 +230,7 @@ async function run(wc) {
   assert.equal(await js('document.querySelector(".tree-toggle[title=参考]").ariaExpanded'), 'true')
   assert.match(await js('document.querySelector("article:not([hidden])").innerText'), /新山野手记/)
   await click('[title="保存到原文件"]')
-  await wait('document.querySelector("footer")?.innerText.includes("已保存到本地")')
+  await wait(clean)
   assert.equal(readFileSync(join(folders[0], file), 'utf8'), '# 新山野手记\n' + paragraphs)
   assert.equal(readFileSync(join(folders[1], file), 'utf8'), '# 产品设计\n')
   writeFileSync(join(folders[1], file), '# 外部内容\n')
@@ -244,7 +245,7 @@ async function run(wc) {
   assert.equal(readFileSync(join(folders[1], file), 'utf8'), '# 外部内容\n')
   await click('.notice button')
   await click('.alert-dialog-content .destructive')
-  await wait('document.querySelector("footer")?.innerText.includes("已保存到本地")')
+  await wait(clean)
   selected = join(temp, '移动后的目录')
   renameSync(folders[2], selected)
   await menu()

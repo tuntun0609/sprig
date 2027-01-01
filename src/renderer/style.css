@@ -119,11 +119,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
 button:enabled:active { filter: brightness(.93) }
 @supports (corner-shape: superellipse(1.25)) {
   :where(*) { corner-shape: superellipse(1.25) }
-  :is(.connected, .intro-icon, .activity-spinner, .search-results b, .chat-context > button,
+  :is(.connected, .activity-spinner, .search-results b, .chat-context > button,
     .quote, .quote button, .connection > button:has(svg)), .close-tab::before { corner-shape: round }
 }
 :is(h1, h2, h3) { text-wrap: balance }
-.alert-dialog-header p, .chat-markdown p, .empty p { text-wrap: pretty }
+.alert-dialog-header p, .chat-markdown p, .ai-scope { text-wrap: pretty }
 main footer, .review-status, .search-status, .chat-review strong { font-variant-numeric: tabular-nums }
 button svg { width: 16px; height: 16px }
 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -334,6 +334,7 @@ img.folder-icon { flex: none; object-fit: contain; border-radius: 4px }
   border-radius: var(--radius-xs);
 }
 .workspace-options { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 5px 4px; scroll-padding: 4px }
+.workspace-filter + .workspace-options { padding-top: 4px }
 .workspace-options .workspace-group { padding-inline: 9px }
 .workspace-options .workspace-group:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px }
 .workspace-row, .workspace-invalid { height: 40px; border-radius: 7px }
@@ -983,7 +984,7 @@ article.split { overflow: hidden; padding: 0; --inset: clamp(16px, round(2.5cqw,
 .drag-handle button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--body) }
 .drag-handle button:active, .drag-handle button[aria-expanded=true] { color: var(--accent); background: var(--tint) }
 .drag-handle[data-dragging=true] { opacity: 0 }
-.drag-handle button span {
+.drag-handle button span, .connection [role=tooltip] {
   position: absolute;
   bottom: calc(100% + 4px);
   left: 0;
@@ -1105,20 +1106,10 @@ main footer {
 }
 
 h2 { font-size: 16px; font-weight: 650 }
-.assistant section:has(> .intro) { display: flex; flex-direction: column }
-.intro { margin-top: auto; padding-top: 20px; flex: none }
-.intro-icon {
-  display: block;
-  width: 44px;
-  height: 44px;
-  padding: 8px;
-  color: var(--accent);
-  background: var(--tint);
-  border-radius: 50%;
-}
-.intro h2 { margin: 16px 8px 12px }
-.intro button { width: 100%; padding: 8px; color: var(--body) }
-.intro button svg { color: var(--accent) }
+.assistant section:has(> .chat-actions) { display: flex; flex-direction: column }
+.chat-actions { margin-top: auto; padding-top: 8px; flex: none }
+.chat-actions button { width: 100%; color: var(--body); white-space: nowrap }
+.chat-actions button svg { color: var(--accent) }
 .current-chat:not([hidden]) { display: contents }
 .assistant header { gap: 4px; padding-inline: 16px 8px }
 .assistant header strong, .edit-row strong { margin-right: auto; min-width: 0 }
@@ -1430,9 +1421,9 @@ div.activity, .activity summary, .activity li > div { display: flex; align-items
   font-size: 12px;
   user-select: none;
 }
-.file-suggestions > div:first-child { display: flex; justify-content: space-between; padding: 8px }
+.suggestion-heading { display: flex; justify-content: space-between; padding: 8px }
 .file-suggestions [role=listbox] { max-height: min(224px, 32vh, 100dvh - 304px); overflow-y: auto; overscroll-behavior: contain }
-.file-suggestions p { padding: 12px; text-align: center }
+.file-suggestions p { padding: 8px; line-height: 20px }
 .file-suggestions button { width: 100%; color: var(--body); min-height: 36px; gap: 8px }
 .file-suggestions svg { color: var(--muted) }
 .file-suggestions small { font-size: 11px; color: var(--subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -1440,8 +1431,28 @@ div.activity, .activity summary, .activity li > div { display: flex; align-items
 .file-suggestions [aria-selected=true] { background: var(--tint); color: var(--accent) }
 .file-suggestions [aria-selected=true] svg { color: inherit }
 .message.user .chat-file { background: var(--surface) }
-.connection { justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 8px }
-.connected { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--success) }
+.connection { position: relative; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 8px }
+.connected {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 8px;
+  margin-inline: -8px -4px;
+  border-radius: 50%;
+  background: var(--success) content-box;
+  cursor: help;
+}
+.connected:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.connection [role=tooltip] {
+  visibility: hidden;
+  z-index: 6;
+  width: min(240px, 100%);
+  padding: 8px 12px;
+  text-wrap: pretty;
+}
+.connection [role=tooltip] strong { margin-bottom: 2px }
+.connected:is(:hover, :focus-visible) + [role=tooltip] { visibility: visible; opacity: 1 }
+.connected:hover:not(:focus-visible) + [role=tooltip] { transition: visibility 0s 400ms, opacity var(--feedback) 400ms }
 .connection > button:disabled { cursor: not-allowed; background: var(--border); color: var(--text) }
 .backdrop { display: none }
 .divider { display: none }
@@ -1503,12 +1514,21 @@ button:disabled { opacity: .5; cursor: default }
 .empty {
   margin: auto;
   max-width: 90%;
+  padding-bottom: clamp(0px, 20vh - 72px, 120px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  text-align: center;
 }
-.empty h2 { font-size: 23px; margin-top: 4px; overflow-wrap: anywhere }
-.empty p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.empty h2 {
+  margin-top: 4px;
+  font-size: 23px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .primary { padding: 8px 20px; margin-top: 12px; background: var(--accent); color: var(--on-accent); font-weight: 550; border-radius: var(--radius-sm) }
 .primary:hover { background: var(--accent-hover) }

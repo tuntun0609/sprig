@@ -46,8 +46,8 @@ function createWindow() {
   contents.on('will-prevent-unload', event => {
     const choice = dialog.showMessageBoxSync(window, {
       type: 'warning',
-      message: '有未保存的修改，确定离开吗？',
-      detail: '离开将丢失所有未保存的修改。可以取消并手动保存。',
+      message: '离开 Sprig？',
+      detail: '所有工作区中未保存的修改都将丢失。',
       buttons: ['取消', '放弃修改并离开'],
       defaultId: 0,
       cancelId: 0

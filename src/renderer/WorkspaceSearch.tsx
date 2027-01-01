@@ -91,7 +91,7 @@ export default function WorkspaceSearch({ files, visible, input, replacing, setR
       <button className="replace-toggle" aria-expanded={replacing} title={replacing ? '收起替换' : '展开替换'}
         onClick={() => setReplacing(!replacing)}><ChevronRight /></button>
       <div className="search workspace-search">
-        <input ref={input} autoFocus type="search" aria-label="搜索工作区正文" placeholder="搜索正文"
+        <input ref={input} autoFocus type="search" aria-label="搜索工作区正文" placeholder="搜索正文" title="搜索工作区内的 Markdown 文档"
           value={query} onFocus={e => e.currentTarget.select()} onChange={e => {
             resetResults()
             setQuery(e.target.value)
@@ -123,9 +123,9 @@ export default function WorkspaceSearch({ files, visible, input, replacing, setR
       {!!report?.failed.length && <span className="replace-failed" title={report.failed.join('\n')}>
         已跳过 {report.failed.length} 个已变更或无法写入的文件
       </span>}
-      {!query ? '搜索所有 Markdown 文档' : failed ? '搜索失败，请重试' : !results ? '正在搜索…'
-        : !results.count ? '未找到匹配内容'
-        : `${results.groups.length} 个文件中找到 ${results.count} 处匹配`}
+      {query && (failed ? '搜索失败，请重试' : !results ? '正在搜索…'
+        : !results.count ? '没有匹配的内容'
+        : `${results.groups.length} 个文件，${results.count} 处匹配`)}
       {results?.limited && <><br />仅显示前 500 处，全部替换涵盖所有匹配</>}
       {!!results?.skipped && <><br />已跳过 {results.skipped} 个无法读取的文件</>}
     </p>
@@ -159,8 +159,8 @@ export default function WorkspaceSearch({ files, visible, input, replacing, setR
       })}
     </nav>
     {pending && <AlertDialog open onOpenChange={() => setPending(undefined)}>
-      <AlertDialogContent title={`确认${replacement ? '替换' : '删除'} ${pending.reduce((n, group) => n + group.count, 0)} 处匹配？`}
-        description={`将在${scope}中${operation}。已有未保存修改的文件只更新草稿，其他文件直接保存。`}
+      <AlertDialogContent title={`${replacement ? '替换' : '删除'} ${pending.reduce((n, group) => n + group.count, 0)} 处匹配？`}
+        description={`在${scope}中${operation}。有未保存修改的文件只更新草稿，其余直接保存。`}
         action={replacement ? '全部替换' : '全部删除'} onConfirm={() => replace(pending)} />
     </AlertDialog>}
   </>

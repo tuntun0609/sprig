@@ -53,15 +53,15 @@ export function useWorkspaceManager(files: WorkspaceFiles) {
   }
 
   const undo = removed > 0 && <div className="workspace-undo" role="status">
-    已从列表移除 {removed} 个工作区
+    已移除 {removed} 个工作区
     <button disabled={busy} onClick={() => update({ type: 'undo' })}>撤销</button>
   </div>
 
   const hasDraft = confirm?.some(item => files.hasDraft(item.root))
   const dialog = confirm && <AlertDialog open onOpenChange={() => setConfirm(undefined)}>
     <AlertDialogContent title={confirm.length > 1 ? `移除这 ${confirm.length} 个工作区？` : `移除「${confirm[0].name}」？`}
-      description={confirm.map(item => item.displayPath).join('、') + ' 将从列表移除，本地文件不受影响。' +
-        (hasDraft ? '未保存的草稿仅保留到退出应用，可撤销移除后继续编辑。' : '')}
+      description={confirm.map(item => `「${item.displayPath}」`).join('、') + '中的文件不会被删除。' +
+        (hasDraft ? '未保存的草稿仅保留到退出，撤销移除可继续编辑。' : '')}
       action="从列表移除" onConfirm={() => update(confirm[0].status === 'available'
         ? { type: 'forget', root: confirm[0].root }
         : { type: 'remove', roots: confirm.map(item => item.root) })} />

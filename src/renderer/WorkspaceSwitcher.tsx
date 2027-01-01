@@ -88,13 +88,13 @@ function WorkspaceMenu({ files, choose }: Pick<Props, 'files' | 'choose'>) {
           setQuery(''); setIndex(-1); input.current?.focus()
         }}><X /></button> : <kbd>Esc</kbd>}
       </div>
-      <div className="workspace-group">
-        <span>可用工作区 {folders && <small>{available.length}</small>}</span>
-        {!!(missing.length || unavailable.length) && <button aria-label="管理工作区" onClick={() => {
+      {!!(missing.length || unavailable.length) && <div className="workspace-group">
+        <span>可用工作区 <small>{available.length}</small></span>
+        <button aria-label="管理工作区" onClick={() => {
           setIndex(-1); setManaging(true)
-        }}>管理</button>}
-      </div>
-      <div className="workspace-options" ref={list}>
+        }}>管理</button>
+      </div>}
+      <div className="workspace-options" ref={list} role="group" aria-label={`可用工作区，共 ${available.length} 个`}>
         {results.map((item, i) => <button className="workspace-row" key={item.root} title={item.root}
           aria-current={item.root === current} data-highlighted={index === i}
           onPointerMove={() => { if (index >= 0) setIndex(-1) }}
@@ -102,7 +102,7 @@ function WorkspaceMenu({ files, choose }: Pick<Props, 'files' | 'choose'>) {
           <WorkspaceIcon item={item} /><Caption item={item} />
           {item.root === current && <Check />}
         </button>)}
-        {folders && !results.length && <p>{term ? '没有匹配的工作区' : '暂无可用工作区'}</p>}
+        {folders && !results.length && <p role="status">{term ? '没有匹配的工作区' : '暂无可用工作区'}</p>}
       </div>
       <div className="workspace-add">
         <button onClick={() => choose('browse')}><FolderPlus />添加工作区…</button>

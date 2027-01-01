@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   AlignLeft, ArrowUp, AtSign, FileSearch, FileText, History, Lightbulb, List,
-  PencilLine, PenToolAi, Plus, Quote, Scissors, Sparkles, SpellCheck, Square, TextQuote, X
+  PencilLine, Plus, Quote, Scissors, Sparkles, SpellCheck, Square, TextQuote, X
 } from 'kubai-icons-react/line'
 import ModelPicker, { type Models } from './ModelPicker'
 import type { Editor } from '@tiptap/react'
@@ -16,6 +16,7 @@ interface Props {
   visible: boolean
   documentKey: string
   currentPath: string
+  hasText: boolean
   context: () => ChatContext
   selection?: SelectionTarget
   edit?: () => void
@@ -54,29 +55,48 @@ function syncChats(threadId: string, change: 'updated' | 'deleted', source?: str
 }
 
 const selectionActions = [
-  { icon: Sparkles, label: '润色这段文字', prompt: '请润色选中的文字，保留原意，让表达更自然。' },
-  { icon: Scissors, label: '精简内容', prompt: '请精简选中的文字，保留核心信息。' },
-  { icon: AlignLeft, label: '扩写并补充细节', prompt: '请扩写选中的文字，补充具体细节。' }
+  { icon: Sparkles, label: '润色', prompt: '请润色选中的文字，保留原意，让表达更自然。' },
+  { icon: Scissors, label: '精简', prompt: '请精简选中的文字，保留核心信息。' },
+  { icon: AlignLeft, label: '扩写', prompt: '请扩写选中的文字，补充具体细节。' }
 ]
 const documentActions = [
-  { icon: List, label: '总结当前文档', prompt: '请总结当前文档的要点。' },
+  { icon: List, label: '总结文档', prompt: '请总结当前文档的要点。' },
   { icon: SpellCheck, label: '检查错别字和语病', prompt: '请检查当前文档中的错别字和语病。' },
   { icon: Lightbulb, label: '给出修改建议', prompt: '请从结构和表达上给出修改建议。' }
 ]
 const writingActions = [
   { icon: Lightbulb, label: '构思选题', prompt: '请帮我构思几个选题，方向是' },
-  { icon: List, label: '拟一份大纲', prompt: '请帮我拟一份写作大纲，主题是' },
-  { icon: TextQuote, label: '写一段开头', prompt: '请帮我写一段开头，主题是' }
+  { icon: List, label: '拟大纲', prompt: '请帮我拟一份写作大纲，主题是' },
+  { icon: TextQuote, label: '写开头', prompt: '请帮我写一段开头，主题是' }
 ]
 
-export default function Assistant({ models, visible, documentKey, currentPath, context, selection, edit, present }: Props) {
+function ConnectionStatus({ status, hasText, quote }: { status: string; hasText: boolean; quote?: string }) {
+  const id = useId()
+  const [dismissed, setDismissed] = useState(false)
+  return <>
+    <i className="connected" role="img" tabIndex={0} aria-label={status} aria-describedby={id}
+      onMouseEnter={() => setDismissed(false)} onFocus={() => setDismissed(false)}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && !dismissed) {
+          event.preventDefault()
+          setDismissed(true)
+        }
+      }} />
+    <div id={id} role="tooltip" hidden={dismissed}>
+      <strong aria-hidden="true">{status}</strong>
+      {hasText && <>消息附带当前文档片段{quote && '和选区'}。</>}Codex 可读取工作区内的 Markdown 文件。
+    </div>
+  </>
+}
+
+export default function Assistant({ models, visible, documentKey, currentPath, hasText, context, selection, edit, present }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [showHistory, setShowHistory] = useState(false)
   const [prompt, setPrompt] = useState('')
   const stop = useRef<() => void>(undefined)
   const [ignored, setIgnored] = useState<SelectionTarget>()
   const quote = selection !== ignored ? selection?.text : undefined
-  const actions = quote ? selectionActions : currentPath ? documentActions : writingActions
+  const actions = quote ? selectionActions : hasText ? documentActions : writingActions
   const [status, setStatus] = useState('正在连接…')
   const [retry, setRetry] = useState(0)
   const { run, cancel, running, output, error, setError } = useGeneration()
@@ -220,22 +240,20 @@ export default function Assistant({ models, visible, documentKey, currentPath, c
           const el = e.currentTarget
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
         }}>
-          {connecting && currentId ? <ChatLoading /> : !messages.length && !running && <div className="intro">
-            <PenToolAi className="intro-icon" />
-            <h2>{quote ? '想怎么修改这段文字？' : '有什么可以帮你？'}</h2>
+          {connecting && currentId ? <ChatLoading /> : !messages.length && !running && <div className="chat-actions"
+            role="group" aria-label={quote ? '选区操作' : hasText ? '文档操作' : '写作建议'}>
             {actions.map(({ icon: Icon, label, prompt }) =>
               <button key={label} onClick={() => appendPrompt(prompt)}><Icon />{label}</button>)}
             {quote && edit
-              ? <button onClick={edit}><PencilLine />在文中修改选区…</button>
+              ? <button onClick={edit}><PencilLine />在文中改写…</button>
               : <button onClick={() => appendPrompt('请在工作区查找与以下内容相关的文档：')}><FileSearch />查找工作区文档</button>}
           </div>}
           <ChatMessages messages={messages} output={running ? output : undefined} />
           {error && <p role="alert" className="ai-error">{error}</p>}
         </section>
         <div className="composer">
-          {!running && <p className="ai-scope">发送时会附上当前稿件片段、选区和引用。Codex 可按需读取工作区内的 Markdown 文件。</p>}
           {!running && <div className="chat-context">
-            <button title="引用文件" onClick={() => appendPrompt('@')}><AtSign /></button>
+            <button aria-label="引用文件" title="随消息发送引用的文件片段" onClick={() => appendPrompt('@')}><AtSign /></button>
             {quote ? <div className="quote">
               <Quote /><span title={quote}>{quote}</span>
               <button title="取消引用" onClick={() => setIgnored(selection)}><X /></button>
@@ -246,7 +264,7 @@ export default function Assistant({ models, visible, documentKey, currentPath, c
           {(visible || prompt) && <ChatInput input={input} running={running} change={setPrompt} send={send} />}
           <div className="connection">
             {connected && !running && visible ? <>
-              <i className="connected" title="Codex 已连接 · 可查看当前草稿，按需读取工作区 Markdown 文档" aria-label={status} />
+              <ConnectionStatus status={status} hasText={hasText} quote={quote} />
               <ModelPicker models={models} />
             </> : <span>{status}</span>}
             {status === '连接失败' ? <button onClick={() => setRetry(retry + 1)}>重试</button>

@@ -153,11 +153,11 @@ export default function ChatHistory({ currentId, close, resume, onDeleted }: Pro
     </header>
     <label className="search history-search">
       <Search size={16} />
-      <input autoFocus type="search" aria-label="搜索会话标题和内容" placeholder="搜索会话标题和内容"
+      <input autoFocus type="search" aria-label="搜索会话标题和内容" placeholder="搜索标题和内容"
         value={page.query} disabled={deleting} onChange={e => load(e.target.value)} />
     </label>
-    <section className="chat-history">
-      <p>所有工作区 · 最近更新</p>
+    <section className="chat-history" aria-label="所有工作区的会话，按更新时间倒序">
+      {!!sessions.length && <p>所有工作区</p>}
       {sessions.map(item => <div className="history-item" key={item.id}>
         <button className="history-row" title={item.title} aria-current={currentId === item.id}
           disabled={loading || deleting} onClick={() => open(item.id)}>
@@ -173,7 +173,7 @@ export default function ChatHistory({ currentId, close, resume, onDeleted }: Pro
       </div>)}
       {loading && !selected && <ChatLoading />}
       {!loading && !error && (next ? <button disabled={deleting} onClick={() => load(page.query, next)}>加载更多</button>
-        : !sessions.length && <p>{term ? '未找到匹配的会话' : '暂无历史会话'}</p>)}
+        : !sessions.length && <p role="status">{term ? '没有匹配的会话' : '暂无历史会话'}</p>)}
     </section>
     {deleting && <p className="history-status" role="status">正在删除…</p>}
     {deleteError && <p className="history-status ai-error" role="alert">{deleteError}</p>}
@@ -183,7 +183,7 @@ export default function ChatHistory({ currentId, close, resume, onDeleted }: Pro
     </div>}
     {confirm && <AlertDialog open onOpenChange={() => setConfirm(undefined)}>
       <AlertDialogContent title="删除会话？"
-        description={`「${confirm.title}」的全部消息将从本机 Codex 永久删除，所有关联文档都会解除关联。此操作无法撤销。`}
+        description={`「${confirm.title}」的全部消息将从本机 Codex 永久删除，并解除与所有文档的关联。`}
         action="删除" onConfirm={() => void remove(confirm.id)} />
     </AlertDialog>}
   </>

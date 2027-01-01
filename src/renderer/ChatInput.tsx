@@ -25,7 +25,7 @@ const mention = Node.create({
 })
 
 const extensions = [Document, Paragraph, Text, HardBreak, UndoRedo, mention,
-  Placeholder.configure({ placeholder: '提问、搜索或描述修改要求…' })]
+  Placeholder.configure({ placeholder: '输入消息，@ 引用文件' })]
 
 export function mentionedFiles(editor: Editor) {
   const paths = new Set<string>()
@@ -116,9 +116,9 @@ export default function ChatInput({ input, change, send, running }: {
     }
   }}>
     {!running && query !== undefined && <div className="file-suggestions" onMouseDown={e => e.preventDefault()}>
-      <div>工作区文件<small>↑↓ 选择　↵ 引用</small></div>
+      {matches.length ? <div className="suggestion-heading">工作区文件<small>↑↓ 选择　↵ 引用</small></div>
+        : <p role="status">{paths.length ? '没有匹配的文件' : '暂无可引用的文件'}</p>}
       <div key={query} ref={list} id={id} role="listbox" aria-label="引用工作区文件">
-        {!matches.length && <p>没有匹配的文件，按 Esc 关闭</p>}
         {matches.map((path, i) => <button key={path} role="option" aria-selected={i === selected}
           tabIndex={-1} title={path} onMouseMove={() => setIndex(i)} onClick={() => choose(path)}>
           <FileText /><span>{path.split('/').pop()}</span>
