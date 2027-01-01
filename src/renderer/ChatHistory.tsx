@@ -24,7 +24,7 @@ export function ChatMessages({ messages, output }: {
 }) {
   return messages.map(({ role, text, quote, activity, proposal }, i) => <div key={i} className={role === 'user' ? 'message user' : 'message'}>
     {activity && <ActivityLog activity={activity} />}
-    {quote && <div className="message-quote" title={quote}><Quote size={13} /><span>{quote}</span></div>}
+    {quote && <div className="message-quote" title={quote}><Quote size={12} /><span>{quote}</span></div>}
     {role === 'user' ? <p>{userText(text)}</p> : <ChatMarkdown text={text} stream={i === messages.length - 1 ? output : undefined} />}
     {role === 'assistant' && text && <div className="message-actions">
       <button title="复制回复" onClick={() => navigator.clipboard.writeText(text)}><Copy /></button>
@@ -152,7 +152,7 @@ export default function ChatHistory({ currentId, close, resume, onDeleted }: Pro
       <button title="返回当前对话" disabled={deleting} onClick={close}><X /></button>
     </header>
     <label className="search history-search">
-      <Search size={15} />
+      <Search size={16} />
       <input autoFocus type="search" aria-label="搜索会话标题和内容" placeholder="搜索会话标题和内容"
         value={page.query} disabled={deleting} onChange={e => load(e.target.value)} />
     </label>

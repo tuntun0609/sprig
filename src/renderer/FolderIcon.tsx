@@ -45,7 +45,9 @@ export function FolderIcon({ icon, open }: { icon: IconStyle; open?: boolean }) 
     <path fill={icon.front} d={open
       ? 'M2 18.6l2.2-8A2 2 0 0 1 6.3 9h15.2a1.7 1.7 0 0 1 1.7 2.2l-2 7.6c-.3 1.2-1 2-2.5 2H4c-1.3 0-2.4-.8-2-2.2Z'
       : 'M1.25 7h21.5v11a2.8 2.8 0 0 1-2.8 2.8H4.05a2.8 2.8 0 0 1-2.8-2.8Z'} />
-    {icon.mark && <path d={icon.mark} transform={open ? 'translate(7.25 9.9) scale(.48)' : 'translate(6.3 8.1) scale(.48)'}
+    {icon.mark && <path d={icon.mark} transform={open
+      ? 'translate(12.6 14.9) skewX(-15) scale(.48 .41) translate(-12 -12)'
+      : 'translate(6.3 8.1) scale(.48)'}
       stroke="white" fill="none" strokeWidth="3.1" strokeLinejoin="round" strokeLinecap="round" />}
   </svg>
 }

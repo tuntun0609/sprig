@@ -45,6 +45,15 @@ const themes = [
   { value: 'system', label: '跟随系统', icon: Monitor }
 ] as const
 
+const palettes = [
+  { value: 'blue', label: '晴蓝' },
+  { value: 'pine', label: '松林' },
+  { value: 'amber', label: '琥珀' },
+  { value: 'iris', label: '鸢尾' },
+  { value: 'rose', label: '玫瑰' },
+  { value: 'graphite', label: '石墨' }
+] as const
+
 function Divider({ side }: { side: 'left' | 'right' }) {
   const left = side === 'left'
   return (
@@ -101,6 +110,10 @@ export default function App() {
     const saved = localStorage.getItem('theme')
     return saved === 'light' || saved === 'system' ? saved : 'dark'
   })
+  const [palette, setPalette] = useState(() => {
+    const saved = localStorage.getItem('palette')
+    return palettes.find(item => item.value === saved)?.value ?? palettes[0].value
+  })
   const [dark, setDark] = useState(systemDark.matches)
   const isDark = theme === 'system' ? dark : theme === 'dark'
   const nextTheme = isDark ? themes[0] : themes[1]
@@ -156,6 +169,11 @@ export default function App() {
     document.documentElement.style.colorScheme = isDark ? 'dark' : 'light'
     localStorage.setItem('theme', theme)
   }, [theme, isDark])
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.palette = palette
+    localStorage.setItem('palette', palette)
+  }, [palette])
 
   useEffect(() => {
     if (!settings) return
@@ -274,8 +292,8 @@ export default function App() {
     <ChangesContext value={{ files, view: openReference }}>
     {settings && <div className={mac ? 'settings-page mac' : 'settings-page'}>
       <nav aria-label="设置">
-        <button autoFocus onClick={() => setSettings(false)}><ArrowLeft />返回编辑器</button>
-        <span aria-current="page"><Sun />外观</span>
+        <button autoFocus onClick={() => setSettings(false)}><ArrowLeft trigger="auto" />返回编辑器</button>
+        <span aria-current="page"><Sun trigger="none" />外观</span>
       </nav>
       <main aria-label="设置">
         <section>
@@ -285,7 +303,16 @@ export default function App() {
             {themes.map(({ value, label, icon: Icon }) => (
               <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}>
                 <div className={`theme-preview ${value}`} aria-hidden="true" />
-                <Icon />{label}{theme === value && <Check />}
+                <Icon trigger="auto" />{label}{theme === value && <Check trigger="none" />}
+              </button>
+            ))}
+          </div>
+          <h2>配色</h2>
+          <div className="palette-options" role="group" aria-label="配色">
+            {palettes.map(({ value, label }) => (
+              <button key={value} aria-pressed={palette === value} onClick={() => setPalette(value)}>
+                <span className="palette-preview" data-palette={value} aria-hidden="true" />
+                {label}{palette === value && <Check trigger="none" />}
               </button>
             ))}
           </div>
@@ -294,7 +321,7 @@ export default function App() {
     </div>}
     <div className={mac ? 'workspace mac' : 'workspace'} hidden={settings}>
       <header className="title-bar">
-        <strong className="app-brand"><img src={icon} width={22} height={22} alt="" /><span>Sprig</span></strong>
+        <strong className="app-brand"><img src={icon} width={24} height={24} alt="" /><span>Sprig</span></strong>
         <button ref={sidebarToggle} title={left ? '收起工作区' : '展开工作区'} aria-expanded={left}
           aria-controls="workspace-files" disabled={drawer === 'assistant'} onClick={() => {
             if (!desktop && !left) returnFocus.current = 'toggle'
@@ -379,7 +406,7 @@ export default function App() {
           replacing={replacing} setReplacing={setReplacing}
           open={(target, hit) => open(target, false, hit)} />
         {!searching && <label className="search">
-          <Search size={15} />
+          <Search size={16} />
           <input type="search" aria-label="搜索文件" placeholder="搜索文件" value={query}
             onChange={e => setQuery(e.target.value)} />
         </label>}
@@ -426,9 +453,9 @@ export default function App() {
           return <article key={item.id} id={`document-${item.id}`} role="tabpanel" aria-label={item.path}
             ref={current ? article : null} hidden={!current} className={item.mode === '分屏' ? 'split' : undefined}>
             <div className="document-path">
-              <Folder size={17} />
+              <Folder size={16} />
               <span title={item.path}>{folder}</span>
-              <ChevronRight size={13} />
+              <ChevronRight size={12} />
               <input aria-label="文档名称" placeholder="未命名草稿" readOnly={busy}
                 value={item.draft.title} onChange={e => files.update({ title: e.target.value })}
                 onKeyDown={e => {

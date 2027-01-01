@@ -206,7 +206,7 @@ export default function Assistant({ models, visible, documentKey, currentPath, c
         resume={resume} onDeleted={id => syncChats(id, 'deleted')} />}
       <div className="current-chat" hidden={showHistory}>
         <header>
-          <strong><Sparkles size={17} />AI 对话</strong>
+          <strong><Sparkles size={16} />AI 对话</strong>
           <button title="历史会话" aria-label="历史会话" disabled={running || connecting} onClick={() => setShowHistory(true)}><History /></button>
           <button title="新建对话" disabled={running || connecting} onClick={() => {
             localStorage.removeItem(key.current)
