@@ -21,6 +21,18 @@ export function isDirty(tab: Tab) {
   return tab.draft.title !== tab.saved.title || tab.draft.text !== tab.saved.text
 }
 
+export function decideReview(tab: Tab, review: Review, decision: Decision, index?: number): Tab {
+  if (!tab.reviews?.includes(review)) return tab
+  const blocks = review.blocks.map((block, i) =>
+    (index === undefined ? !block.decision : i === index) ? { ...block, decision } : block)
+  const next = { ...review, blocks }
+  const reviews = tab.reviews.map(r => r === review ? next : r)
+  if (decision !== 'applied' && (index === undefined || review.blocks[index].decision !== 'applied'))
+    return { ...tab, reviews }
+  if (tab.draft.text !== reviewText(review)) return tab
+  return { ...tab, reviews, draft: { ...tab.draft, text: reviewText(next) }, revision: tab.revision + 1 }
+}
+
 const conflict = '原文件已在外部修改或移除。已保留草稿，请先复制需要的内容。'
 
 function message(error: unknown) {
@@ -83,12 +95,12 @@ export function useWorkspace() {
     }
   }
 
-  async function save(snapshot = draft) {
-    if (!tab || !snapshot || busy || saving || !isDirty({ ...tab, draft: snapshot })) return
+  async function save() {
+    if (!tab || !draft || busy || saving || !dirty) return
     setSaving(true)
     try {
-      const next = await window.sprig.save(path, snapshot.title, snapshot.text, tab.saved.text)
-      patch({ path: next, saved: snapshot })
+      const next = await window.sprig.save(path, draft.title, draft.text, tab.saved.text)
+      patch({ path: next, saved: draft })
       setError('')
       if (next !== path) {
         moveChats(path, next)
@@ -188,18 +200,9 @@ export function useWorkspace() {
   }
 
   function decide(review: Review, decision: Decision, index?: number) {
-    if (!tab || busy || saving || !tab.reviews?.includes(review)) return
-    const blocks = review.blocks.map((block, i) =>
-      (index === undefined ? !block.decision : i === index) ? { ...block, decision } : block)
-    const next = { ...review, blocks }
-    const changes: Partial<Tab> = { reviews: tab.reviews.map(r => r === review ? next : r) }
-    if (decision === 'applied' || (index !== undefined && review.blocks[index].decision === 'applied')) {
-      if (tab.draft.text !== reviewText(review)) return
-      changes.draft = { ...tab.draft, text: reviewText(next) }
-      changes.revision = tab.revision + 1
-    }
-    patch(changes)
-    if (changes.draft) void save(changes.draft)
+    if (busy || saving) return
+    setTabs(current => current.map(item =>
+      item.id === active ? decideReview(item, review, decision, index) : item))
   }
 
   function remove(ids: number[]) {
@@ -304,7 +307,7 @@ export function useWorkspace() {
   }
 
   return {
-    workspace, tabs, tab, path, draft, dirty, busy, saving, error, open, close, editEntry, replace, save: () => save(), discard,
+    workspace, tabs, tab, path, draft, dirty, busy, saving, error, open, close, editEntry, replace, save, discard,
     navigate, canBack: back >= 0, canForward: forward >= 0,
     setMode: (mode: Tab['mode'], sourceOnly = false) => patch({ mode, sourceOnly }),
     preview, present, decide,
