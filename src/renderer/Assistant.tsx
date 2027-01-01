@@ -235,6 +235,7 @@ export default function Assistant({ models, visible, documentKey, currentPath, c
           {error && <p role="alert" className="ai-error">{error}</p>}
         </section>
         <div className="composer">
+          {!running && <p className="ai-scope">发送时会附上当前稿件片段、选区和引用。Codex 可按需读取工作区内的 Markdown 文件。</p>}
           {!running && <div className="chat-context">
             <button title="引用文件" onClick={() => appendPrompt('@')}><AtSign /></button>
             {quote ? <div className="quote">

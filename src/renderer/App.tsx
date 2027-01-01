@@ -16,15 +16,16 @@ import WorkspaceSearch from './WorkspaceSearch'
 import type { SearchMatch } from '../workspace'
 import MarkdownEditor from './MarkdownEditor'
 import { AlertDialog, AlertDialogContent, AlertDialogTrigger } from './ui/alert-dialog'
+import { assistantVisible, panelPreference, type Panel } from './panels'
 import { isDirty, useWorkspace } from './useWorkspace'
 
 const ignore = () => {}
 const wide = window.matchMedia('(min-width: 900px)')
 type Drawer = 'files' | 'assistant'
 
-function usePanelPreference(name: string, fallback: boolean) {
+function usePanelPreference(name: Panel) {
   const key = `panel:${name}`
-  const [open, setOpen] = useState(() => (localStorage.getItem(key) ?? String(fallback)) === 'true')
+  const [open, setOpen] = useState(() => panelPreference(name, localStorage.getItem(key)))
   return [open, (value: boolean) => {
     setOpen(value)
     localStorage.setItem(key, String(value))
@@ -84,7 +85,7 @@ export default function App() {
   const [editing, setEditing] = useState<{ id: string; target: SelectionTarget }>()
   const [desktop, setDesktop] = useState(wide.matches)
   const [drawer, setDrawer] = useState<Drawer>()
-  const [filesOpen, setFilesOpen] = usePanelPreference('files', true)
+  const [filesOpen, setFilesOpen] = usePanelPreference('files')
   const left = desktop ? filesOpen : drawer === 'files'
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const fileTrigger = useRef<HTMLButtonElement>(null)
@@ -104,9 +105,9 @@ export default function App() {
   const isDark = theme === 'system' ? dark : theme === 'dark'
   const nextTheme = isDark ? themes[0] : themes[1]
   const mode = tab?.mode
-  const [normalPanel, setNormalPanel] = usePanelPreference('assistant', true)
-  const [splitPanel, setSplitPanel] = usePanelPreference('splitAssistant', false)
-  const right = !settings && (desktop ? (mode === '分屏' ? splitPanel : normalPanel) : drawer === 'assistant')
+  const [normalPanel, setNormalPanel] = usePanelPreference('assistant')
+  const [splitPanel, setSplitPanel] = usePanelPreference('splitAssistant')
+  const right = !settings && assistantVisible({ desktop, drawer, mode, normalPanel, splitPanel })
   const models = useModels(!!workspace && (right || !!editing))
   const article = useRef<HTMLElement>(null)
   const progress = useRef<number | null>(null)
@@ -201,7 +202,7 @@ export default function App() {
   useEffect(() => {
     function resize() {
       setDesktop(wide.matches)
-      setDrawer(undefined)
+      if (wide.matches) setDrawer(undefined)
     }
     wide.addEventListener('change', resize)
     return () => wide.removeEventListener('change', resize)

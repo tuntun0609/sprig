@@ -623,7 +623,7 @@ article {
 .document-path input:enabled:read-write:hover { background: var(--hover) }
 .document-path input:read-write:focus { outline: 2px solid var(--accent) }
 .single-pane { display: contents }
-.source-hint { font-size: 12px; line-height: 1.6; color: var(--muted); margin-bottom: 8px }
+.source-hint, .ai-scope { font-size: 12px; line-height: 1.6; color: var(--muted); margin-bottom: 8px }
 .source { min-width: 0; flex: 1 0 auto; color: var(--body) }
 .source .cm-editor { min-height: 100%; font: 15px/1.85 "SFMono-Regular", Menlo, Consolas, monospace }
 .source .cm-editor.cm-focused { outline: none }
@@ -1157,7 +1157,7 @@ div.activity, .activity summary, .activity li > div { display: flex; align-items
     background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
   }
 }
-@media (max-width: 899px) {
+@media (width < 900px) {
   .workspace > aside {
     position: absolute;
     inset-block: var(--title-height) 8px;

@@ -71,6 +71,7 @@ export default function InlineEdit({ target, close, models }: {
         <button key={name} disabled={models.loading} onClick={() => edit(instruction)}>{name}</button>)}
       {running ? <button onClick={cancel}>停止</button> : <button title="关闭" onClick={close}><X /></button>}
     </div>
+    {!running && !result && <p className="ai-scope">仅向 Codex 发送选区文字和修改要求。</p>}
     {!running && <ModelPicker models={models} />}
     {running && output && <div ref={preview} className="edit-preview">{output}</div>}
     {result && <Diff before={target.text} after={result} />}
