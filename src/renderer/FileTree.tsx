@@ -8,6 +8,7 @@ import { remapPath, type Entry, type EntryAction } from '../workspace'
 
 interface Props {
   entries: Entry[]
+  expandedPaths: Set<string>
   active: string
   query: string
   busy: boolean
@@ -241,12 +242,18 @@ interface FolderProps extends Props {
 }
 
 function TreeFolder({ name, path, entries, ...props }: FolderProps) {
-  const { active, query, busy, open, createFolder, treeRow } = props
-  const [expanded, setExpanded] = useState(!path || !!query || active.startsWith(path + '/'))
+  const { active, query, busy, open, createFolder, treeRow, expandedPaths } = props
+  const [expanded, setExpanded] = useState(!path || !!query || active.startsWith(path + '/') || expandedPaths.has(path))
   const [creating, setCreating] = useState(false)
 
+  function toggle(value: boolean) {
+    if (value) expandedPaths.add(path)
+    else expandedPaths.delete(path)
+    setExpanded(value)
+  }
+
   function expand(create?: 'file' | 'folder') {
-    setExpanded(true)
+    toggle(true)
     if (create === 'file') open(path, true)
     if (create === 'folder') setCreating(true)
   }
@@ -261,7 +268,7 @@ function TreeFolder({ name, path, entries, ...props }: FolderProps) {
   const content = <>
     <div className="tree-folder" data-drop={props.target === path} {...row}>
       <button className="tree-toggle" title={path || name} aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}>
+        onClick={() => toggle(!expanded)}>
         <ChevronRight />
         {path && <FolderIcon icon={resolveFolderIcon(path, props.icons.get(path))} open={expanded} />}
         <span>{name}</span>

@@ -23,6 +23,8 @@ const sprig: Window['sprig'] = {
     }
   },
   workspace: target => ipcRenderer.invoke('workspace', target),
+  listWorkspaces: () => ipcRenderer.invoke('listWorkspaces'),
+  updateWorkspaces: action => ipcRenderer.invoke('updateWorkspaces', action),
   read: path => ipcRenderer.invoke('read', path),
   search: (...args) => ipcRenderer.invoke('search', ...args),
   replace: (...args) => ipcRenderer.invoke('replace', ...args),

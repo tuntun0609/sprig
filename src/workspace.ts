@@ -6,8 +6,25 @@ export function remapPath(path: string, from: string, to: string | null) {
   return to ? to + path.slice(from.length) : ''
 }
 
-type WorkspaceFolder = { root: string; name: string }
-export type Workspace = WorkspaceFolder & { recent: WorkspaceFolder[]; entries: Entry[]; notice?: string }
+export const workspaceIconSize = 96
+export const workspaceIconPrefix = 'data:image/png;base64,'
+export type Workspace = { root: string; name: string; icon?: string; entries: Entry[]; notice?: string }
+export type WorkspaceFolder = Pick<Workspace, 'root' | 'name' | 'icon'> & {
+  displayPath: string
+  status: 'available' | 'missing' | 'unavailable'
+}
+export type WorkspaceAction =
+  | { type: 'add' }
+  | { type: 'icon'; root: string; icon?: string }
+  | { type: 'forget'; root: string }
+  | { type: 'remove'; roots: string[] }
+  | { type: 'undo' }
+  | { type: 'locate'; root: string }
+export type WorkspaceUpdate = {
+  // 未切换时省略，移除最后一个可用目录时为 null。
+  workspace?: Workspace | null
+  moved?: { from: string; to: string }
+}
 export type DocumentFile = { path: string; title: string; text: string }
 export type WorkspaceChange = { root: string; entries: Entry[]; path?: string; text?: string | null }
 export type SearchOptions = { caseSensitive: boolean; wholeWord: boolean }
@@ -30,6 +47,8 @@ export type ReplaceResult = { count: number; failed: string[]; updates: [string,
 
 export interface WorkspaceAPI {
   workspace: (target?: string) => Promise<Workspace | null>
+  listWorkspaces: () => Promise<WorkspaceFolder[]>
+  updateWorkspaces: (action: WorkspaceAction) => Promise<WorkspaceUpdate | null>
   read: (path: string) => Promise<DocumentFile>
   search: (root: string, query: string, drafts: [string, string][], options: SearchOptions) => Promise<SearchResults>
   replace: (root: string, request: ReplaceRequest, drafts: [string, string][], open: string[]) => Promise<ReplaceResult>

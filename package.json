@@ -13,7 +13,7 @@
     "dev": "electron-vite dev --watch",
     "typecheck": "tsc --noEmit",
     "build": "bun run typecheck && electron-vite build",
-    "test:editor": "bun test && bun run build && electron tests/desktop.cjs",
+    "test:editor": "bun test && bun run build && electron tests/desktop.cjs && electron tests/workspaces.cjs",
     "bench:editor": "bun run build && electron tests/desktop.cjs --bench",
     "test:palettes": "bun run build && electron tests/palettes.cjs",
     "preview": "electron-vite preview"

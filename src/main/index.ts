@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
 import icon from './icon.png?asset'
 import { codex } from './codex'
 import { localWorkspace } from './workspace'
@@ -22,7 +22,7 @@ function createWindow() {
     height: 760,
     minWidth: 480,
     minHeight: 360,
-    backgroundColor: '#101621',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#18191b' : '#fcfcfc',
     titleBarStyle: process.platform === 'darwin' ? 'hidden' : 'default',
     // 原生按钮与 48px 顶栏共用 y=24 的中心线。
     trafficLightPosition: { x: 14, y: 17 },
@@ -69,6 +69,14 @@ function createWindow() {
     createFolder: files.createFolder,
     editEntry: files.editEntry,
     save: files.save,
+    listWorkspaces: files.listWorkspaces,
+    async updateWorkspaces(action) {
+      if (action.type !== 'locate' && action.type !== 'add') return files.updateWorkspaces(action)
+      const result = await dialog.showOpenDialog(window, action.type === 'locate'
+        ? { title: '重新定位工作区', properties: ['openDirectory'] }
+        : { title: '添加工作区', properties: ['openDirectory', 'createDirectory'] })
+      return result.canceled ? null : files.updateWorkspaces(action, result.filePaths[0])
+    },
     async workspace(target) {
       if (target !== 'browse') return files.workspace(target)
       const result = await dialog.showOpenDialog(window, {

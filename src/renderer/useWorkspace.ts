@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Proposal } from '../ai'
+import { importWorkspaceIcon } from './importWorkspaceIcon'
 import { createReview, reviewText, type Decision, type Review } from './review'
-import { remapPath, type DocumentFile, type Entry, type EntryAction, type ReplaceRequest, type Workspace } from '../workspace'
+import {
+  remapPath, type DocumentFile, type Entry, type EntryAction, type ReplaceRequest, type Workspace,
+  type WorkspaceAction, type WorkspaceUpdate
+} from '../workspace'
 
 type Draft = Pick<DocumentFile, 'title' | 'text'>
+export type WorkspaceCommand = WorkspaceAction | { type: 'importIcon'; root: string; file: File }
 type Tab = {
   id: number
   path: string
@@ -16,6 +21,8 @@ type Tab = {
   changes?: Proposal
   preview?: boolean
 }
+const createView = () => ({ expanded: new Set<string>(), scroll: new Map<number, number>() })
+type Session = { tabs: Tab[]; active?: number; past: number[]; future: number[]; view: ReturnType<typeof createView> }
 
 export function isDirty(tab: Tab) {
   return tab.draft.title !== tab.saved.title || tab.draft.text !== tab.saved.text
@@ -35,7 +42,7 @@ export function decideReview(tab: Tab, review: Review, decision: Decision, index
 
 const conflict = '原文件已在外部修改或移除。已保留草稿，请先复制需要的内容。'
 
-function message(error: unknown) {
+export function message(error: unknown) {
   const text = String(error).replace(/^.*?Error: (?:Error invoking remote method '[^']+': Error: )?/, '')
   if (text.includes('EEXIST')) return '同名文件或文件夹已经存在，请换一个名称。'
   if (text.includes('EACCES') || text.includes('EPERM')) return '没有访问权限，请检查文件或文件夹的权限。'
@@ -51,6 +58,8 @@ function contains(entries: Entry[], path: string): boolean {
 
 export function useWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>()
+  const sessions = useRef(new Map<string, Session>())
+  const [view, setView] = useState(createView)
   const [tabs, setTabs] = useState<Tab[]>([])
   const nextId = useRef(0)
   const [active, setActive] = useState<number>()
@@ -72,17 +81,73 @@ export function useWorkspace() {
     setTabs(current => current.map(item => item.id === id ? { ...item, ...changes } : item))
   }
 
+  // 切换时只缓存当前会话的编辑状态，不写入原文件。返回时重新核对磁盘版本。
+  async function activate({ workspace: next, moved }: WorkspaceUpdate) {
+    const cache = sessions.current
+    const switching = next !== undefined && workspace?.root !== next?.root
+    if (switching && workspace) cache.set(workspace.root, { tabs, active, past, future, view })
+    if (moved) {
+      const previous = cache.get(moved.from)
+      if (previous) {
+        cache.delete(moved.from)
+        cache.set(moved.to, previous)
+      }
+    }
+    if (next === undefined) return
+    if (switching) {
+      const session = next && cache.get(next.root)
+      const restored = next && session
+        ? session.tabs.filter(item => isDirty(item) || contains(next.entries, item.path))
+        : []
+      const selected = restored.find(item => item.id === session?.active) ?? restored.at(-1)
+      if (selected) {
+        try {
+          const file = await window.sprig.read(selected.path)
+          if (isDirty(selected)) {
+            if (selected.saved.text !== file.text) setError(conflict)
+          } else {
+            restored[restored.indexOf(selected)] = { ...selected, draft: file, saved: file }
+          }
+        } catch (error) {
+          setError(isDirty(selected) ? conflict : message(error))
+        }
+      }
+      if (next) cache.delete(next.root)
+      const valid = new Set(restored.map(item => item.id))
+      setTabs(restored)
+      setView(session?.view ?? createView())
+      setActive(selected?.id)
+      setPast(session?.past.filter(id => valid.has(id)) ?? [])
+      setFuture(session?.future.filter(id => valid.has(id)) ?? [])
+    }
+    setWorkspace(next ?? undefined)
+    if (next?.notice) setError(next.notice)
+  }
+
   async function refresh(target?: string) {
     const next = await window.sprig.workspace(target)
-    if (!next) return
-    if (next.root !== workspace?.root) {
-      setTabs([])
-      setActive(undefined)
-      setPast([])
-      setFuture([])
+    if (next) await activate({ workspace: next })
+  }
+
+  async function manage(command: WorkspaceCommand) {
+    if (busy || saving) return false
+    setBusy(true)
+    try {
+      const action: WorkspaceAction = command.type === 'importIcon'
+        ? { type: 'icon', root: command.root, icon: await importWorkspaceIcon(command.file) }
+        : command
+      const change = await window.sprig.updateWorkspaces(action)
+      if (!change) return false
+      if (action.type === 'icon') {
+        setWorkspace(current => current?.root === action.root ? { ...current, icon: action.icon } : current)
+        return true
+      }
+      if (change.workspace !== undefined) setError('')
+      await activate(change)
+      return true
+    } finally {
+      setBusy(false)
     }
-    setWorkspace(next)
-    if (next.notice) setError(next.notice)
   }
 
   function moveChats(from: string, to: string | null) {
@@ -207,6 +272,7 @@ export function useWorkspace() {
 
   function remove(ids: number[]) {
     if (!ids.length) return
+    for (const id of ids) view.scroll.delete(id)
     const keep = (id: number) => !ids.includes(id)
     setTabs(current => current.filter(item => keep(item.id)))
     setPast(current => current.filter(keep))
@@ -235,6 +301,12 @@ export function useWorkspace() {
     return run(async () => {
       const target = await window.sprig.editEntry(source, action)
       moveChats(source, target)
+      for (const path of [...view.expanded]) {
+        const moved = remapPath(path, source, target)
+        if (path === moved) continue
+        view.expanded.delete(path)
+        if (moved) view.expanded.add(moved)
+      }
       const removed: number[] = []
       for (const item of tabs) {
         const next = remapPath(item.path, source, target)
@@ -287,7 +359,7 @@ export function useWorkspace() {
       }
     }
     function closing(event: BeforeUnloadEvent) {
-      if (!tabs.some(isDirty)) return
+      if (!tabs.some(isDirty) && ![...sessions.current.values()].some(session => session.tabs.some(isDirty))) return
       event.preventDefault()
       event.returnValue = false
     }
@@ -307,7 +379,7 @@ export function useWorkspace() {
   }
 
   return {
-    workspace, tabs, tab, path, draft, dirty, busy, saving, error, open, close, editEntry, replace, save, discard,
+    workspace, view, tabs, tab, path, draft, dirty, busy, saving, error, open, close, editEntry, replace, save, discard,
     navigate, canBack: back >= 0, canForward: forward >= 0,
     setMode: (mode: Tab['mode'], sourceOnly = false) => patch({ mode, sourceOnly }),
     preview, present, decide,
@@ -322,6 +394,7 @@ export function useWorkspace() {
       setError('')
     },
     dismiss: () => setError(''),
-    choose: (target: string) => run(() => refresh(target))
+    hasDraft: (root: string) => (workspace?.root === root ? tabs : sessions.current.get(root)?.tabs)?.some(isDirty) ?? false,
+    manage, choose: (target: string) => run(() => refresh(target))
   }
 }

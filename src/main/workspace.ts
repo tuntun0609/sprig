@@ -3,9 +3,10 @@ import { watch, type FSWatcher } from 'node:fs'
 import { link, lstat, mkdir, readFile, readdir, realpath, rename, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, posix, relative, sep } from 'node:path'
 import { shell } from 'electron'
+import { workspaceList } from './workspaceList'
 import {
   remapPath, type Entry, type EntryAction, type DocumentFile, type ReplaceRequest, type ReplaceResult,
-  type SearchOptions, type SearchResults, type Workspace, type WorkspaceChange
+  type SearchOptions, type SearchResults, type WorkspaceChange
 } from '../workspace'
 
 const markdown = /\.(md|markdown)$/i
@@ -72,7 +73,6 @@ async function tree(root: string, parent = ''): Promise<Entry[]> {
 
 export function localWorkspace(defaultDir: string, settings: string, notify: (change: WorkspaceChange) => void) {
   let root = ''
-  let recent: string[] = []
   let cachedEntries: Entry[] = []
   let active: DocumentFile | undefined
   let watcher: FSWatcher | undefined
@@ -131,49 +131,14 @@ export function localWorkspace(defaultDir: string, settings: string, notify: (ch
     }, 180)
   }
 
-  async function workspace(chosen?: string, fromDialog = false): Promise<Workspace> {
-    let notice = ''
-    if (!root) {
-      try {
-        const saved = await readFile(settings, 'utf8')
-        // 旧版只保存了上一次打开的绝对路径。
-        const paths = isAbsolute(saved) ? [saved] : JSON.parse(saved)
-        if (Array.isArray(paths)) recent = paths.filter(p => typeof p === 'string' && isAbsolute(p))
-      } catch (error) {
-        if (!missing(error) && !(error instanceof SyntaxError)) throw error
-      }
-    }
-    if (chosen && !fromDialog && !recent.includes(chosen)) throw new Error('请通过文件夹选择器打开新的工作区。')
-    let dir = chosen || root || recent[0] || defaultDir
-    if (!chosen && dir === defaultDir) {
-      await mkdir(defaultDir, { recursive: true })
-    }
-
-    let entries: Entry[]
-    try {
-      dir = await realpath(dir)
-      if (chosen && !fromDialog && dir !== chosen) throw new Error('工作区路径已变更，请重新选择文件夹。')
-      entries = await tree(dir)
-    } catch (error) {
-      if (root || chosen || dir === defaultDir) throw error
-      notice = '上次的工作区无法访问，已打开默认工作区。'
-      await mkdir(defaultDir, { recursive: true })
-      dir = await realpath(defaultDir)
-      entries = await tree(dir)
-    }
-    const paths = [dir, ...recent.filter(path => path !== dir)].slice(0, 5)
-    if (chosen) await writeFile(settings, JSON.stringify(paths), 'utf8')
-    recent = paths
+  const folders = workspaceList(defaultDir, settings, tree, (dir, entries) => {
     cachedEntries = entries
-    if (dir !== root) {
-      dispose()
-      active = undefined
-      root = dir
-      listen()
-    }
-    const folder = (root: string) => ({ root, name: basename(root) || root })
-    return { ...folder(root), recent: recent.map(folder), entries, notice }
-  }
+    if (dir === root) return
+    dispose()
+    active = undefined
+    root = dir
+    if (root) listen()
+  })
 
   // 只允许访问工作区内的真实路径，拒绝越界路径和符号链接。
   async function resolveEntry(path: string) {
@@ -374,5 +339,5 @@ export function localWorkspace(defaultDir: string, settings: string, notify: (ch
     return active.path
   }
 
-  return { workspace, documents, read, search, replace, create, createFolder, editEntry, save, dispose }
+  return { ...folders, documents, read, search, replace, create, createFolder, editEntry, save, dispose }
 }

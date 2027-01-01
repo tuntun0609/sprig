@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  AlignLeft, ArrowUp, AtSign, FileSearch, FileText, History, Lightbulb, List, PanelRightClose,
+  AlignLeft, ArrowUp, AtSign, FileSearch, FileText, History, Lightbulb, List,
   PencilLine, PenToolAi, Plus, Quote, Scissors, Sparkles, SpellCheck, Square, TextQuote, X
 } from 'kubai-icons-react/line'
 import ModelPicker, { type Models } from './ModelPicker'
@@ -17,7 +17,6 @@ interface Props {
   documentKey: string
   currentPath: string
   context: () => ChatContext
-  close: () => void
   selection?: SelectionTarget
   edit?: () => void
   present: (proposal: Proposal) => void
@@ -70,7 +69,7 @@ const writingActions = [
   { icon: TextQuote, label: '写一段开头', prompt: '请帮我写一段开头，主题是' }
 ]
 
-export default function Assistant({ models, visible, documentKey, currentPath, context, close, selection, edit, present }: Props) {
+export default function Assistant({ models, visible, documentKey, currentPath, context, selection, edit, present }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [showHistory, setShowHistory] = useState(false)
   const [prompt, setPrompt] = useState('')
@@ -216,7 +215,6 @@ export default function Assistant({ models, visible, documentKey, currentPath, c
             setError('')
             setRetry(retry + 1)
           }}><Plus /></button>
-          <button title="收起 AI 对话" onClick={close}><PanelRightClose /></button>
         </header>
         <section ref={panel} onScroll={e => {
           const el = e.currentTarget

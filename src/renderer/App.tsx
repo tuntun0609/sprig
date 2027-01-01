@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import * as Popover from '@radix-ui/react-popover'
+import WorkspaceSwitcher from './WorkspaceSwitcher'
+import WorkspaceSettings from './WorkspaceSettings'
 import {
-  ArrowLeft, ArrowRight, Check, ChevronRight, ChevronsUpDown, Code, Columns2, FilePlus, Folder, FolderOpen, Hash,
-  Monitor, Moon, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PencilLine, Plus, Save, Search, Settings, Sparkles, Sun, X
+  ArrowLeft, ArrowRight, Check, ChevronRight, Code, Columns2, FilePlus, Folder, FolderOpen, Hash,
+  Monitor, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilLine, Plus, Save, Search, Settings, Sparkles, Sun, X
 } from 'kubai-icons-react/line'
 import icon from './icon.svg'
 import Assistant from './Assistant'
@@ -39,6 +40,10 @@ const modes = [
 ] as const
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
+const settingsTabs = [
+  { id: 'appearance', label: '外观', icon: Sun },
+  { id: 'workspaces', label: '工作区', icon: Folder }
+] as const
 const themes = [
   { value: 'light', label: '亮色', icon: Sun },
   { value: 'dark', label: '暗色', icon: Moon },
@@ -89,7 +94,8 @@ export default function App() {
   const [reference, setReference] = useState<{ source?: number; target: string }>()
   const chatTab = !reference || (!busy && reference.target !== path) ? tab
     : reference.source == null ? undefined : tabs.find(t => t.id === reference.source) ?? tab
-  const [leaving, setLeaving] = useState<number | string>()
+  const [leaving, setLeaving] = useState<number>()
+  const [switching, setSwitching] = useState(false)
   const [selection, setSelection] = useState<SelectionTarget>()
   const [editing, setEditing] = useState<{ id: string; target: SelectionTarget }>()
   const [desktop, setDesktop] = useState(wide.matches)
@@ -105,14 +111,15 @@ export default function App() {
   const [replacing, setReplacing] = useState(false)
   const [match, setMatch] = useState<SearchMatch>()
   const searchInput = useRef<HTMLInputElement>(null)
-  const [settings, setSettings] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<typeof settingsTabs[number]['id']>()
+  const settings = !!settingsTab
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('theme')
-    return saved === 'light' || saved === 'system' ? saved : 'dark'
+    return themes.find(item => item.value === saved)?.value ?? 'system'
   })
   const [palette, setPalette] = useState(() => {
     const saved = localStorage.getItem('palette')
-    return palettes.find(item => item.value === saved)?.value ?? palettes[0].value
+    return palettes.find(item => item.value === saved)?.value ?? 'graphite'
   })
   const [dark, setDark] = useState(systemDark.matches)
   const isDark = theme === 'system' ? dark : theme === 'dark'
@@ -120,7 +127,7 @@ export default function App() {
   const mode = tab?.mode
   const [normalPanel, setNormalPanel] = usePanelPreference('assistant')
   const [splitPanel, setSplitPanel] = usePanelPreference('splitAssistant')
-  const right = !settings && assistantVisible({ desktop, drawer, mode, normalPanel, splitPanel })
+  const right = !!workspace && !settings && assistantVisible({ desktop, drawer, mode, normalPanel, splitPanel })
   const models = useModels(!!workspace && (right || !!editing))
   const article = useRef<HTMLElement>(null)
   const progress = useRef<number | null>(null)
@@ -147,8 +154,16 @@ export default function App() {
     function shortcut(event: KeyboardEvent) {
       if (settings || event.isComposing || event.altKey || !event.shiftKey || !(event.metaKey || event.ctrlKey)) return
       const key = event.key.toLowerCase()
-      if (key !== 'f' && key !== 'e' && key !== 'h') return
       if (document.querySelector('[role="alertdialog"]')) return
+      if (key === 'k' && window.sprig && !busy && !saving) {
+        event.preventDefault()
+        event.stopPropagation()
+        setLeft(true)
+        setSwitching(value => !value)
+        return
+      }
+      if (key !== 'f' && key !== 'e' && key !== 'h') return
+      setSwitching(false)
       event.preventDefault()
       event.stopPropagation()
       showPanel(key !== 'e')
@@ -157,7 +172,11 @@ export default function App() {
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [settings, mode])
+  }, [settings, mode, busy, saving])
+
+  useEffect(() => {
+    if (!left || settings) setSwitching(false)
+  }, [left, settings])
 
   useEffect(() => {
     const update = () => setDark(systemDark.matches)
@@ -178,9 +197,9 @@ export default function App() {
   useEffect(() => {
     if (!settings) return
     function back(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.isComposing) return
+      if (event.key !== 'Escape' || event.isComposing || document.querySelector('[role=alertdialog], .workspace-icon-menu')) return
       event.preventDefault()
-      setSettings(false)
+      setSettingsTab(undefined)
     }
     window.addEventListener('keydown', back, true)
     return () => window.removeEventListener('keydown', back, true)
@@ -198,9 +217,17 @@ export default function App() {
 
   useLayoutEffect(() => {
     const body = scrollPane()
-    if (body && progress.current !== null) body.scrollTop = progress.current * (body.scrollHeight - body.clientHeight)
+    const id = tab?.id
+    const ratio = progress.current
     progress.current = null
-  }, [mode, tab?.id])
+    if (settings || !body || !id) return
+    const positions = files.view.scroll
+    if (ratio !== null) body.scrollTop = ratio * (body.scrollHeight - body.clientHeight)
+    else if (positions.has(id)) body.scrollTop = positions.get(id)!
+    const remember = () => positions.set(id, body.scrollTop)
+    body.addEventListener('scroll', remember)
+    return () => body.removeEventListener('scroll', remember)
+  }, [mode, tab?.id, files.view, !!preview, settings])
 
   useLayoutEffect(() => {
     const current = activeTab.current
@@ -255,6 +282,7 @@ export default function App() {
 
   useEffect(() => {
     setQuery('')
+    setMatch(undefined)
     setReference(undefined)
   }, [workspace?.root])
 
@@ -283,20 +311,40 @@ export default function App() {
   }
 
   function chooseWorkspace(target: string) {
+    setSwitching(false)
     if (target === workspace?.root) return
-    if (tabs.some(isDirty)) setLeaving(target)
-    else void files.choose(target)
+    void files.choose(target)
   }
 
   return (
     <ChangesContext value={{ files, view: openReference }}>
     {settings && <div className={mac ? 'settings-page mac' : 'settings-page'}>
       <nav aria-label="设置">
-        <button autoFocus onClick={() => setSettings(false)}><ArrowLeft trigger="auto" />返回编辑器</button>
-        <span aria-current="page"><Sun trigger="none" />外观</span>
+        <button autoFocus onClick={() => setSettingsTab(undefined)}><ArrowLeft trigger="auto" />返回编辑器</button>
+        <div role="tablist" aria-label="设置分类" onKeyDown={event => {
+          const step = ['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -1 : 0
+          if (!step && event.key !== 'Home' && event.key !== 'End') return
+          event.preventDefault()
+          const buttons = [...event.currentTarget.querySelectorAll('button')]
+          const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+            (buttons.indexOf(event.target as HTMLButtonElement) + step + buttons.length) % buttons.length
+          buttons[index].focus()
+          buttons[index].click()
+        }}>
+          {settingsTabs.map(({ id, label, icon: Icon }) => (
+            <button key={id} role="tab" id={`tab-${id}`} aria-controls={`settings-${id}`}
+              aria-selected={settingsTab === id} tabIndex={settingsTab === id ? 0 : -1} onClick={() => setSettingsTab(id)}>
+              <Icon trigger="none" />{label}
+            </button>
+          ))}
+        </div>
       </nav>
       <main aria-label="设置">
-        <section>
+        {settingsTab === 'workspaces' && <WorkspaceSettings files={files} onSwitch={root => {
+          setSettingsTab(undefined)
+          chooseWorkspace(root)
+        }} />}
+        {settingsTab === 'appearance' && <section role="tabpanel" id="settings-appearance" aria-labelledby="tab-appearance">
           <h1>外观</h1>
           <h2>主题</h2>
           <div className="theme-options" role="group" aria-label="主题">
@@ -316,7 +364,7 @@ export default function App() {
               </button>
             ))}
           </div>
-        </section>
+        </section>}
       </main>
     </div>}
     <div className={mac ? 'workspace mac' : 'workspace'} hidden={settings}>
@@ -361,9 +409,11 @@ export default function App() {
           <button className="theme-toggle" title={`切换到${nextTheme.label}模式`} onClick={() => setTheme(nextTheme.value)}>
             <nextTheme.icon />
           </button>
-          {(!desktop || !right) && <button ref={chatTrigger} title="展开 AI 对话" disabled={!workspace}
-            onClick={() => setRight(true)}><PanelRightOpen /></button>}
         </div>
+        <button ref={chatTrigger} title={right ? '收起 AI 对话' : '展开 AI 对话'} aria-expanded={right}
+          disabled={!workspace || drawer === 'files'} onClick={() => setRight(!right)}>
+          {right ? <PanelRightClose /> : <PanelRightOpen />}
+        </button>
       </header>
       <nav className="activity-bar" aria-label="侧栏" inert={!!drawer}>
         <button ref={fileTrigger} aria-expanded={left && !searching} title={mac ? '文件夹 (⌘⇧E)' : '文件夹 (Ctrl+Shift+E)'} aria-label="文件夹"
@@ -375,33 +425,13 @@ export default function App() {
           <Search />
         </button>
         <button title="设置" aria-label="设置" onClick={() => {
-          setSettings(true)
+          setSettingsTab('appearance')
           if (!wide.matches) setLeft(false)
         }}><Settings /></button>
       </nav>
       <aside id="workspace-files" className="files" aria-label={searching ? '全局搜索' : '工作区文件'} hidden={!left}>
-        <Popover.Root>
-          <Popover.Trigger className="workspace-trigger" disabled={busy || saving || !window.sprig}
-            title={workspace?.root} aria-label={`切换工作区，当前为${workspace?.name ?? '未选择'}`}>
-            <Folder />
-            <span>{workspace?.name ?? '选择工作区'}</span>
-            <ChevronsUpDown />
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content className="workspace-menu" align="start" sideOffset={8} collisionPadding={16} aria-label="切换工作区">
-              {workspace && <p>最近的工作区</p>}
-              {workspace?.recent.map(({ root, name }) => (
-                <Popover.Close key={root} title={root} aria-current={root === workspace.root}
-                  onClick={() => chooseWorkspace(root)}>
-                  <Folder />
-                  <span>{name}<small dir="rtl"><bdi dir="ltr">{root}</bdi></small></span>
-                  {root === workspace.root && <Check />}
-                </Popover.Close>
-              ))}
-              <Popover.Close onClick={() => chooseWorkspace('browse')}><FolderOpen />打开其他文件夹…</Popover.Close>
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+        <WorkspaceSwitcher files={files} open={switching && left && !settings} onOpenChange={setSwitching}
+          choose={chooseWorkspace} />
         <WorkspaceSearch key={workspace?.root} files={files} visible={left && searching} input={searchInput}
           replacing={replacing} setReplacing={setReplacing}
           open={(target, hit) => open(target, false, hit)} />
@@ -411,7 +441,7 @@ export default function App() {
             onChange={e => setQuery(e.target.value)} />
         </label>}
         <nav aria-label="工作区文件树" hidden={searching}>
-          {workspace && <FileTree key={workspace.root} root={workspace.root} entries={workspace.entries}
+          {workspace && <FileTree key={workspace.root} root={workspace.root} entries={workspace.entries} expandedPaths={files.view.expanded}
             active={path} query={query.trim().toLowerCase()} busy={busy} open={open} editEntry={files.editEntry}
             createFolder={(parent, name) => {
               setQuery('')
@@ -427,7 +457,7 @@ export default function App() {
           {selection?.replace && <button className="ai-edit" title="AI 修改选区" onClick={editSelection}>
             <Sparkles />改写
           </button>}
-          <div className="modes" role="group" aria-label="Markdown 视图">
+          <div className="modes view-modes" role="group" aria-label="Markdown 视图">
             {modes.map(({ label, icon: Icon }) => (
               <button key={label} title={label} aria-label={label} aria-pressed={mode === label}
                 onClick={() => {
@@ -489,10 +519,9 @@ export default function App() {
         )}
       </main>
       {leaving !== undefined && <AlertDialog open onOpenChange={() => setLeaving(undefined)}>
-        <AlertDialogContent title={typeof leaving === 'string' ? '放弃修改并切换工作区？' : '放弃修改并关闭文档？'}
-          description={typeof leaving === 'string' ? '切换工作区将丢失所有未保存的修改。'
-            : `「${tabs.find(item => item.id === leaving)?.path}」中未保存的修改将丢失。`}
-          action="放弃修改" onConfirm={() => typeof leaving === 'string' ? files.choose(leaving) : files.close(leaving)} />
+        <AlertDialogContent title="放弃修改并关闭文档？"
+          description={`「${tabs.find(item => item.id === leaving)?.path}」中未保存的修改将丢失。`}
+          action="放弃修改" onConfirm={() => files.close(leaving)} />
       </AlertDialog>}
       {drawer && <button className="backdrop" tabIndex={-1} aria-label="关闭侧栏" onClick={() => setDrawer(undefined)} />}
       {workspace && <ChatFiles workspace={workspace} open={openReference}>
@@ -504,8 +533,7 @@ export default function App() {
               current: tab && { ...tab.draft, path: tab.path },
               drafts: tabs.filter(t => t !== tab && isDirty(t)).map(t => ({ ...t.draft, path: t.path }))
             })}
-            present={files.present}
-            close={() => setRight(false)} selection={item === chatTab ? selection : undefined}
+            present={files.present} selection={item === chatTab ? selection : undefined}
             edit={item === chatTab && selection?.replace ? editSelection : undefined} />)}
       </ChatFiles>}
       {editing && <InlineEdit models={models} key={editing.id} {...editing} close={() => setEditing(undefined)} />}

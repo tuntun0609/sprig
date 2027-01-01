@@ -14,9 +14,11 @@ async function checkPalettes() {
 
   await load()
   const original = await canvas()
+  const systemMode = await run("matchMedia('(prefers-color-scheme: dark)').matches") ? '暗色' : '亮色'
   await click('设置')
-  assert.equal(await selected('配色'), '晴蓝')
-  const palettes = ['晴蓝', '松林', '琥珀', '鸢尾', '玫瑰', '石墨']
+  assert.equal(await selected('配色'), '石墨')
+  assert.equal(await selected('主题'), '跟随系统')
+  const palettes = ['石墨', '松林', '琥珀', '鸢尾', '玫瑰', '晴蓝']
   for (const mode of ['亮色', '暗色']) {
     await click(mode)
     const colors = new Set()
@@ -24,26 +26,29 @@ async function checkPalettes() {
       await click(palette)
       assert.equal(await selected('配色'), palette)
       assert.equal(await selected('主题'), mode)
-      colors.add(await canvas())
+      const color = await canvas()
+      if (palette === '石墨' && mode === systemMode) assert.equal(color, original)
+      colors.add(color)
     }
     assert.equal(colors.size, palettes.length)
   }
-  const graphite = await canvas()
+  const darkBlue = await canvas()
   await load()
-  assert.equal(await canvas(), graphite)
+  assert.equal(await canvas(), darkBlue)
   await click('切换到亮色模式')
-  assert.notEqual(await canvas(), graphite)
+  assert.notEqual(await canvas(), darkBlue)
   await click('设置')
-  assert.equal(await selected('配色'), '石墨')
+  assert.equal(await selected('配色'), '晴蓝')
+  assert.equal(await selected('主题'), '亮色')
   await click('跟随系统')
-  await click('晴蓝')
   assert.equal(await selected('主题'), '跟随系统')
 
-  await run("localStorage.setItem('palette', 'missing'); localStorage.setItem('theme', 'dark')")
+  await run("localStorage.setItem('palette', 'missing'); localStorage.setItem('theme', 'missing')")
   await load()
   assert.equal(await canvas(), original)
   await click('设置')
-  assert.equal(await selected('配色'), '晴蓝')
+  assert.equal(await selected('配色'), '石墨')
+  assert.equal(await selected('主题'), '跟随系统')
 }
 
 app.whenReady().then(checkPalettes).then(() => app.exit(0), error => {
