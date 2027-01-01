@@ -435,10 +435,11 @@ export default function App() {
                     article.current?.querySelector<HTMLElement>('[contenteditable=true]')?.focus()
                 }} />
             </div>
+            {item.sourceOnly && <p className="source-hint" role="status">富文本编辑可能改变原文格式，已切换到源码编辑。</p>}
             <MarkdownEditor key={item.revision} mode={item.mode} busy={busy || !current} text={item.draft.text}
               match={current ? match : undefined} onReveal={found => found ? setMatch(undefined) : files.setMode('源码')}
               onChange={current ? text => files.update({ text }) : ignore} onSelect={current ? setSelection : ignore}
-              onEdit={editSelection} />
+              onUnsupported={() => files.setMode('源码', true)} onEdit={editSelection} />
           </article>
         })}
         {preview && <Changes key={`${tab?.id}-${tab?.reviews?.indexOf(preview)}`} review={preview} />}

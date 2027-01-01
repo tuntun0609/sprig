@@ -11,6 +11,7 @@ import { Image } from '@tiptap/extension-image'
 import { Paragraph } from '@tiptap/extension-paragraph'
 import type { EditorView } from '@codemirror/view'
 import SourceEditor from './SourceEditor'
+import { markdownWriter, metadata, splitSource } from './markdownSource'
 import { syncScroll } from './syncScroll'
 import EditorMenus from './EditorMenus'
 import { blockDrop } from './blockDrop'
@@ -24,6 +25,7 @@ interface Props {
   onChange: (value: string) => void
   onSelect: (target?: SelectionTarget) => void
   onEdit: () => void
+  onUnsupported: () => void
   match?: SearchMatch
   onReveal: (found: boolean) => void
 }
@@ -52,31 +54,14 @@ const extensions = [
   Markdown.configure({ markedOptions: { gfm: true } })
 ]
 
-function metadata(text: string) {
-  const header = text.match(/^\uFEFF?---[ \t]*\r?\n(?:[^\n]*\n)*?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/)?.[0]
-  return header && /^[^\s#:][^:\n]*:/m.test(header) ? header : text.match(/^\uFEFF/)?.[0] ?? ''
-}
-
-function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, live, match, onReveal }: Props & { live: boolean }) {
+function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, onUnsupported, live, match, onReveal }: Props & { live: boolean }) {
   const editable = !busy && mode === '编辑'
   const headerView = useRef<EditorView>(null)
-  const [source] = useState(() => {
-    const prefix = metadata(text)
-    const bom = text.startsWith('\uFEFF') ? '\uFEFF' : ''
-    const header = prefix.slice(bom.length).replace(/\r?\n$/, '')
-    const rest = text.slice(bom.length + header.length)
-    const gap = header ? rest.match(/^[\r\n]*/)![0] : ''
-    const body = rest.slice(gap.length)
-    const eol = text.includes('\r\n') ? '\r\n' : '\n'
-    return { bom, header, gap, body, eol }
-  })
-  // 两个编辑区各自更新，未修改的部分始终保留原文。
+  const [source] = useState(() => splitSource(text))
+  const write = useRef<ReturnType<typeof markdownWriter>>(undefined)
   const draft = useRef({ header: source.header, body: source.body })
   function publish() {
-    const { header, body } = draft.current
-    const gap = source.gap || (body && source.eol)
-    const separator = header.endsWith('\n') ? gap.replace(/^\r?\n/, '') : gap
-    onChange(source.bom + (header ? header + separator : '') + body)
+    onChange(source.join(draft.current.header, draft.current.body))
   }
 
   const editor: Editor = useEditor({
@@ -96,13 +81,8 @@ function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, live, match,
       }
     },
     onUpdate({ editor }) {
-      if (!editor.isEditable) return
-      if (editor.state.doc.eq(original)) draft.current.body = source.body
-      else {
-        let body = editor.getMarkdown()
-        if (source.body.endsWith('\n') && body && !body.endsWith('\n')) body += '\n'
-        draft.current.body = body.replace(/\r?\n/g, source.eol)
-      }
+      if (!editor.isEditable || !write.current) return
+      draft.current.body = write.current(editor.state.doc)
       publish()
     },
     onSelectionUpdate({ editor }) {
@@ -139,7 +119,6 @@ function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, live, match,
       })
     }
   })
-  const [original] = useState(() => editor.state.doc)
   const rendered = useRef(text)
 
   useLayoutEffect(() => {
@@ -151,6 +130,14 @@ function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, live, match,
   }, [editor, live, text])
 
   useLayoutEffect(() => {
+    if (editable && !write.current) {
+      write.current = markdownWriter(source.body, editor.state.doc, editor.markdown!, source.eol)
+      if (!write.current) {
+        editor.setEditable(false, false)
+        onUnsupported()
+        return
+      }
+    }
     // 分屏预览里的开合只改变显示，恢复编辑前对齐文档中的状态。
     if (editable && !editor.isEditable) editor.state.doc.descendants((node, pos) => {
       if (node.type.name !== 'details') return
@@ -159,10 +146,10 @@ function RichEditor({ mode, busy, text, onChange, onSelect, onEdit, live, match,
     })
     editor.setEditable(editable, false)
     if (editable) editor.commands.focus(undefined, { scrollIntoView: false })
-  }, [editor, editable])
+  }, [editor, editable, source])
 
   useEffect(() => {
-    if (!editable || !match) return
+    if (!editable || !write.current || !match) return
     const { offset, text: word } = match
     // 按出现顺序对应源码和正文。链接地址等不可见内容会导致次数不同，改在源码中定位。
     let next = text.indexOf(word, metadata(text).length)

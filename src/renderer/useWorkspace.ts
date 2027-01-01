@@ -11,6 +11,7 @@ type Tab = {
   saved: Draft
   mode: '编辑' | '源码' | '分屏'
   revision: number
+  sourceOnly?: boolean
   reviews?: Review[]
   changes?: Proposal
   preview?: boolean
@@ -305,7 +306,7 @@ export function useWorkspace() {
   return {
     workspace, tabs, tab, path, draft, dirty, busy, saving, error, open, close, editEntry, replace, save: () => save(), discard,
     navigate, canBack: back >= 0, canForward: forward >= 0,
-    setMode: (mode: Tab['mode']) => patch({ mode }),
+    setMode: (mode: Tab['mode'], sourceOnly = false) => patch({ mode, sourceOnly }),
     preview, present, decide,
     closeReview: (id: number) => patch({ preview: false, changes: undefined }, id),
     createFolder: (parent: string, name: string) => run(async () => {

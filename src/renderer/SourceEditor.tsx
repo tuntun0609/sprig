@@ -9,6 +9,7 @@ import { javascriptLanguage, typescriptLanguage, jsxLanguage, tsxLanguage } from
 import { jsonLanguage } from '@codemirror/lang-json'
 import { tags } from '@lezer/highlight'
 import { parser as yamlParser } from '@lezer/yaml'
+import { sourceWriter } from './markdownSource'
 
 const languages: Record<string, Language> = {
   js: javascriptLanguage, javascript: javascriptLanguage, ts: typescriptLanguage,
@@ -101,7 +102,7 @@ export default function SourceEditor(props: Props) {
 
   useLayoutEffect(() => {
     const { text, busy } = latest.current
-    const crlf = text.includes('\r\n')
+    const write = sourceWriter(text)
     const cm = new EditorView({
       parent: mount.current!,
       doc: text,
@@ -120,10 +121,7 @@ export default function SourceEditor(props: Props) {
         syntaxHighlighting(highlight),
         keymap.of([...historyKeymap, ...defaultKeymap, indentWithTab]),
         EditorView.updateListener.of(update => {
-          if (update.docChanged) {
-            const value = update.state.doc.toString()
-            latest.current.onChange(crlf ? value.replaceAll('\n', '\r\n') : value)
-          }
+          if (update.docChanged) latest.current.onChange(write(update.changes))
           if (update.selectionSet || update.docChanged) {
             const { from, to } = update.state.selection.main
             const { doc } = update.state
