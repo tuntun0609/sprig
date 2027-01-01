@@ -1,42 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { autoUpdate } from '@floating-ui/dom'
 import { createPortal } from 'react-dom'
 import { positionPopup } from './ui/position-popup'
 import { useEditorState, type ChainedCommands, type Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import {
-  Bold, Check, ChevronDown, Code, Copy, GripVertical, Heading1, Heading2, Heading3,
-  Image, Italic, Link, List, ListChecks, ListOrdered, Minus, Pilcrow, Plus, Quote,
-  RemoveFormatting, Sparkles, SquareCode, Strikethrough, Table, Trash, Underline, Unlink
+  Bold, Check, ChevronDown, Code, GripVertical, Italic, Link, Pilcrow, Plus, RemoveFormatting,
+  Sparkles, Strikethrough, Trash, Underline, Unlink
 } from 'kubai-icons-react/line'
-
-type Action = {
-  label: string
-  icon: typeof Bold
-  hint?: string
-  next?: 'image' | 'convert'
-  run: (chain: ChainedCommands) => ChainedCommands
-}
-
-const blocks: Action[] = [
-  { label: '正文', icon: Pilcrow, hint: 'text', run: c => c.setParagraph() },
-  { label: '一级标题', icon: Heading1, hint: 'h1 #', run: c => c.setHeading({ level: 1 }) },
-  { label: '二级标题', icon: Heading2, hint: 'h2 ##', run: c => c.setHeading({ level: 2 }) },
-  { label: '三级标题', icon: Heading3, hint: 'h3 ###', run: c => c.setHeading({ level: 3 }) },
-  { label: '无序列表', icon: List, hint: 'bullet -', run: c => c.toggleBulletList() },
-  { label: '有序列表', icon: ListOrdered, hint: 'ordered 1.', run: c => c.toggleOrderedList() },
-  { label: '任务列表', icon: ListChecks, hint: 'todo []', run: c => c.toggleTaskList() },
-  { label: '折叠块', icon: ChevronDown, hint: 'details toggle', run: c => c.setDetails().updateAttributes('details', { open: true }) },
-  { label: '引用', icon: Quote, hint: 'quote >', run: c => c.setBlockquote() },
-  { label: '代码块', icon: SquareCode, hint: 'code ```', run: c => c.setCodeBlock() }
-]
-
-const insertions: Action[] = [
-  ...blocks,
-  { label: '分隔线', icon: Minus, hint: 'line ---', run: c => c.setHorizontalRule() },
-  { label: '表格', icon: Table, hint: 'table', run: c => c.insertTable({ rows: 3, cols: 3 }) },
-  { label: '图片', icon: Image, hint: 'image', next: 'image', run: c => c }
-]
+import { BlockCommands, blockType, matchingBlocks, type Action } from './BlockCommands'
 
 const marks = [
   { name: 'bold', icon: Bold, label: '加粗' },
@@ -46,11 +19,17 @@ const marks = [
   { name: 'code', icon: Code, label: '行内代码' }
 ]
 
-type Menu = { kind: 'insert' | 'block'; pos: number } | { kind: 'convert' | 'link' | 'image' }
+type Target = { pos: number; button: HTMLButtonElement; above?: boolean }
+type Menu = {
+  kind: 'insert' | 'block' | 'convert' | 'link' | 'image'
+  target?: Target
+  slashRange?: { from: number; to: number }
+}
 
 const handlePosition = { placement: 'left' } as const
 
 function firstLineAnchor(editor: Editor, pos: number) {
+  if (pos < 0) return null
   const block = editor.view.nodeDOM(pos)
   if (!(block instanceof HTMLElement)) return null
   return {
@@ -65,83 +44,92 @@ function firstLineAnchor(editor: Editor, pos: number) {
   }
 }
 
-function Popup({ editor, pos, close, children }: {
+function BlockTarget({ editor, pos }: { editor: Editor; pos: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const container = editor.view.dom.parentElement!
+  useLayoutEffect(() => {
+    const block = editor.view.nodeDOM(pos)
+    const layer = ref.current!
+    if (!(block instanceof HTMLElement)) return
+    editor.commands.setMeta('lockDragHandle', true)
+    const stop = autoUpdate(block, layer, () => {
+      const { top, height } = block.getBoundingClientRect()
+      layer.style.top = top - container.getBoundingClientRect().top + 'px'
+      layer.style.height = height + 'px'
+    })
+    return () => {
+      stop()
+      if (editor.isDestroyed) return
+      if (container.querySelector('.drag-handle:hover')) editor.commands.setMeta('lockDragHandle', false)
+      else editor.commands.setMeta('hideDragHandle', true)
+    }
+  }, [editor, pos, container])
+  return createPortal(<div ref={ref} className="block-target" />, container)
+}
+
+function Popup({ editor, target, close, back, children }: {
   editor: Editor
-  pos?: number
+  target?: Target
   close: () => void
+  back?: () => void
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const panel = ref.current!
-    const anchor = {
+    const anchor = target?.button ?? {
       contextElement: editor.view.dom,
       getBoundingClientRect() {
-        const block = pos !== undefined && editor.view.nodeDOM(pos)
-        if (block instanceof HTMLElement) {
-          const { left, top } = block.getBoundingClientRect()
-          return new DOMRect(left, top, 0, 28)
-        }
         const { left, top, bottom } = editor.view.coordsAtPos(editor.state.selection.from)
         return new DOMRect(left, top, 0, bottom - top)
       }
     }
-    return positionPopup(anchor, panel)
-  }, [editor, pos])
+    return positionPopup(anchor, panel, target ? 4 : 8)
+  }, [editor, target])
   useEffect(() => {
-    function outside(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) close()
+    function outside(event: Event) {
+      const node = event.target as Node
+      if (!ref.current?.contains(node) && !target?.button.parentElement?.contains(node)) close()
     }
     function escape(event: KeyboardEvent) {
-      if (event.isComposing || event.key !== 'Escape') return
+      if (event.isComposing || event.keyCode === 229) return
+      const leavingMenu = event.key === 'Tab' && ref.current?.querySelector('.block-commands')
+      if (event.key !== 'Escape' && !leavingMenu) return
       event.preventDefault()
+      event.stopPropagation()
+      if (event.key === 'Escape' && back) return back()
       close()
-      editor.commands.focus()
+      editor.commands.focus(undefined, { scrollIntoView: false })
     }
     document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', escape)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape, true)
     return () => {
       document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', escape)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape, true)
     }
-  }, [close, editor])
+  }, [back, close, editor, target])
 
   return createPortal(<div ref={ref} className="editor-popup" onMouseDown={e => {
     if (!(e.target instanceof HTMLInputElement)) e.preventDefault()
   }}>{children}</div>, document.body)
 }
 
-function CommandList({ title, items, choose }: {
-  title: string
-  items: Action[]
-  choose: (item: Action) => void
-}) {
-  const [index, setIndex] = useState(0)
-  const list = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    function navigate(e: KeyboardEvent) {
-      if (e.isComposing || !items.length || !['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return
-      e.preventDefault()
-      e.stopPropagation()
-      if (e.key === 'Enter') return choose(items[index])
-      const next = (index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-      setIndex(next)
-      list.current?.querySelectorAll('button')[next].scrollIntoView({ block: 'nearest' })
-    }
-    document.addEventListener('keydown', navigate, true)
-    return () => document.removeEventListener('keydown', navigate, true)
-  }, [index, items, choose])
-
-  return <div className="command-list" ref={list} role="menu" aria-label={title}>
-    <div>{title}</div>
-    {items.map((item, i) => <button key={item.label} role="menuitem" data-selected={i === index}
-      onMouseMove={() => setIndex(i)} onClick={() => choose(item)}>
-      <item.icon />{item.label}<small>{item.hint?.split(' ').at(-1)}</small>
-    </button>)}
-  </div>
+function prepareInsertion(editor: Editor, chain: ChainedCommands, { slashRange, target }: Pick<Menu, 'slashRange' | 'target'>) {
+  if (slashRange) chain.deleteRange(slashRange)
+  if (!target) return
+  const { pos } = target
+  const node = editor.state.doc.nodeAt(pos)!
+  if (node.type.name === 'paragraph' && !node.content.size) chain.setTextSelection(pos + 1)
+  else {
+    const insert = target.above ? pos : pos + node.nodeSize
+    chain.insertContentAt(insert, { type: 'paragraph' }).setTextSelection(insert + 1)
+  }
 }
 
-function AddressForm({ editor, image, close }: { editor: Editor; image: boolean; close: () => void }) {
+function AddressForm({ editor, menu, close }: { editor: Editor; menu: Menu; close: () => void }) {
+  const image = menu.kind === 'image'
   const link = !image && editor.getAttributes('link').href
   const [address, setAddress] = useState<string>(link || '')
   const valid = /^https?:\/\/[^\s]+$/i.test(address.trim()) || (!image && /^(mailto:|#|\.\.?\/)[^\s]+$/i.test(address.trim()))
@@ -150,8 +138,10 @@ function AddressForm({ editor, image, close }: { editor: Editor; image: boolean;
     if (!valid) return
     const href = address.trim()
     const chain = editor.chain().focus()
-    if (image) chain.setImage({ src: href, alt: '图片' })
-    else if (!link && editor.state.selection.empty)
+    if (image) {
+      prepareInsertion(editor, chain, menu)
+      chain.setImage({ src: href, alt: '图片' })
+    } else if (!link && editor.state.selection.empty)
       chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] })
     else chain.extendMarkRange('link').setLink({ href })
     chain.run()
@@ -171,8 +161,9 @@ function AddressForm({ editor, image, close }: { editor: Editor; image: boolean;
 export default function EditorMenus({ editor, onEdit }: { editor: Editor; onEdit: () => void }) {
   const hovered = useRef(-1)
   const [menu, setMenu] = useState<Menu>()
+  const target = menu?.target
   const [dismissed, setDismissed] = useState(false)
-  const { slash, active, table, link, selected } = useEditorState({
+  const { slash, focused, active, table, link, selected } = useEditorState({
     editor,
     selector: ({ editor }) => {
       const { $from, empty } = editor.state.selection
@@ -181,14 +172,15 @@ export default function EditorMenus({ editor, onEdit }: { editor: Editor; onEdit
         $from.parent.textContent.match(/^\/([^\s/]*)$/)?.[1]
       return {
         selected: !empty,
-        slash: editor.isFocused && $from.parentOffset === $from.parent.content.size ? slash : undefined,
+        focused: editor.isFocused,
+        slash: $from.parentOffset === $from.parent.content.size ? slash : undefined,
         active: marks.map(mark => editor.isActive(mark.name)),
         table: empty && editor.isActive('table'), link: editor.isActive('link')
       }
     }
   })
   const query = typeof slash === 'string' ? slash.toLowerCase() : undefined
-  const showSlash = query !== undefined && !menu && !dismissed
+  const showSlash = focused && query !== undefined && !menu && !dismissed
   useEffect(() => {
     if (query === undefined) setDismissed(false)
   }, [query])
@@ -214,50 +206,52 @@ export default function EditorMenus({ editor, onEdit }: { editor: Editor; onEdit
     setDismissed(query !== undefined)
   }
 
+  function toggle(kind: 'insert' | 'block', button: HTMLButtonElement, above = false) {
+    if (target?.button === button) {
+      close()
+      editor.commands.focus(undefined, { scrollIntoView: false })
+      return
+    }
+    const pos = target?.pos ?? hovered.current
+    if (pos >= 0 && pos < editor.state.doc.content.size) setMenu({ kind, target: { pos, button, above } })
+  }
+
   function apply(item: Action) {
+    const { $from } = editor.state.selection
+    const slashRange = showSlash ? { from: $from.start(), to: $from.pos } : undefined
+    if (item.next) return setMenu({ kind: item.next, target, slashRange })
+
     const chain = editor.chain().focus()
-    if (showSlash) {
-      const { $from } = editor.state.selection
-      chain.deleteRange({ from: $from.start(), to: $from.pos })
+    if (showSlash || menu?.kind === 'insert') prepareInsertion(editor, chain, { target, slashRange })
+    if (menu?.kind === 'convert') {
+      if (target && item.type === blockType(editor.state.doc.nodeAt(target.pos))) {
+        chain.run()
+        return close()
+      }
+      if (target) chain.setTextSelection(target.pos + 1)
+      chain.clearNodes()
     }
-    if (menu?.kind === 'insert') {
-      const pos = menu.pos + editor.state.doc.nodeAt(menu.pos)!.nodeSize
-      chain.insertContentAt(pos, { type: 'paragraph' }).setTextSelection(pos + 1)
-    }
-    if (menu?.kind === 'convert') chain.clearNodes()
     item.run(chain).run()
-    if (item.next) setMenu({ kind: item.next })
-    else close()
+    close()
   }
 
-  function blockActions(pos: number): Action[] {
-    const node = pos >= 0 && pos < editor.state.doc.content.size && editor.state.doc.nodeAt(pos)
-    if (!node) return []
-    const end = pos + node.nodeSize
-    const actions: Action[] = [
-      { label: '复制一份', icon: Copy, run: c => c.insertContentAt(end, node.toJSON()) },
-      { label: '删除块', icon: Trash, run: c => c.deleteRange({ from: pos, to: end }) }
-    ]
-    if (node.isTextblock) actions.unshift({
-      label: '转换为', icon: Pilcrow, next: 'convert', run: c => c.setTextSelection(pos + 1)
-    })
-    if (node.type.name === 'details') actions.unshift({
-      label: '取消折叠块', icon: Pilcrow, run: c => c.setTextSelection(pos + 2).unsetDetails()
-    })
-    return actions
-  }
-
-  const items = menu?.kind === 'block' ? blockActions(menu.pos) : menu?.kind === 'convert' ? blocks :
-    insertions.filter(item => !showSlash || (item.label + item.hint).includes(query))
+  const adding = menu?.kind === 'insert' || menu?.kind === 'image'
+  const back = menu?.kind === 'convert' && target ? () => setMenu({ kind: 'block', target }) : undefined
 
   return <>
+    {target && <BlockTarget editor={editor} pos={target.pos} />}
     <DragHandle editor={editor} onNodeChange={({ pos }) => { hovered.current = pos }}
       computePositionConfig={handlePosition} getReferencedVirtualElement={() => firstLineAnchor(editor, hovered.current)}
       onElementDragEnd={() => editor.view.dom.style.removeProperty('--drop-top')}>
-      <button title="在下方插入" onMouseDown={e => e.preventDefault()}
-        onClick={() => setMenu({ kind: 'insert', pos: hovered.current })}><Plus /></button>
-      <button title="拖动排序，点击操作"
-        onClick={() => setMenu({ kind: 'block', pos: hovered.current })}><GripVertical /></button>
+      <button aria-label="在下方插入" aria-description="按住 Shift 点击可在上方插入" aria-haspopup="listbox" aria-expanded={!!target && adding}
+        draggable={false} onMouseDown={e => e.preventDefault()}
+        onClick={e => toggle('insert', e.currentTarget, e.shiftKey)}>
+        <Plus trigger="none" /><span aria-hidden="true">在下方插入<small>按住 Shift 在上方插入</small></span>
+      </button>
+      <button aria-label="块操作" aria-description="拖动排序，点击打开菜单" aria-haspopup="menu" aria-expanded={!!target && !adding}
+        draggable={!target} onClick={e => toggle('block', e.currentTarget)}>
+        <GripVertical trigger="none" /><span aria-hidden="true">拖动排序<small>点击打开菜单</small></span>
+      </button>
     </DragHandle>
     <BubbleMenu editor={editor} className="editor-popup bubble" updateDelay={80}
       shouldShow={({ editor, view, state }) => view.hasFocus() && editor.isEditable && state.selection.$from.depth > 0 &&
@@ -282,12 +276,11 @@ export default function EditorMenus({ editor, onEdit }: { editor: Editor; onEdit
         </>}
       </div>
     </BubbleMenu>
-    {(menu || (showSlash && items.length > 0)) && <Popup editor={editor} close={close}
-      pos={menu && 'pos' in menu ? menu.pos : undefined}>
+    {(menu || (showSlash && matchingBlocks(query).length > 0)) && <Popup editor={editor} close={close} target={target} back={back}>
       {menu?.kind === 'link' || menu?.kind === 'image'
-        ? <AddressForm editor={editor} image={menu.kind === 'image'} close={close} />
-        : <CommandList key={menu?.kind ?? query} items={items} choose={apply}
-          title={menu?.kind === 'block' ? '段落操作' : menu?.kind === 'convert' ? '转换为' : '插入内容'} />}
+        ? <AddressForm editor={editor} menu={menu} close={close} />
+        : <BlockCommands key={menu?.kind ?? query} editor={editor} kind={menu?.kind} pos={target?.pos} above={target?.above}
+          slash={showSlash ? query : undefined} choose={apply} back={back} />}
     </Popup>}
   </>
 }

@@ -595,10 +595,14 @@ nav [draggable="true"] { user-select: none }
 }
 article[hidden], .assistant[hidden] { display: none }
 article {
+  --page-gutter: round((100% - 760px) / 2, 4px);
+  --scroll-space: round(28vh, 4px);
   flex: 1;
   overflow: auto;
   overflow-anchor: none;
-  padding: clamp(28px, 6vh, 70px) max(7%, (100% - 760px) / 2) 0 max(60px, (100% - 760px) / 2);
+  padding-top: clamp(28px, round(6vh, 4px), 72px);
+  padding-right: max(round(7%, 4px), var(--page-gutter));
+  padding-left: max(60px, var(--page-gutter));
 }
 .document-path {
   display: flex;
@@ -629,7 +633,8 @@ article {
 .source .cm-editor.cm-focused { outline: none }
 .source .cm-editor .cm-scroller { font: inherit }
 .source .cm-editor .cm-gutters { background: transparent; border: none; color: var(--subtle); margin-right: 12px }
-.source .cm-editor .cm-content { padding: 0 0 28vh; caret-color: var(--accent); tab-size: 2 }
+.source .cm-editor .cm-lineNumbers .cm-gutterElement { padding-inline: 4px }
+.source .cm-editor .cm-content { padding: 0 0 var(--scroll-space); caret-color: var(--accent); tab-size: 2 }
 .source .cm-editor .cm-line { padding: 0 }
 .source span { white-space: inherit; overflow: visible }
 .source .cm-placeholder { color: var(--subtle) }
@@ -667,7 +672,7 @@ article.split { overflow: hidden; padding: 0; --inset: clamp(14px, 2.5cqw, 34px)
 .split-panes .source, .split-panes::before { background: var(--panel); border-right: 1px solid var(--line) }
 .split-panes .source .cm-editor { height: 100%; font-size: 14px }
 .split-panes .cm-gutters { padding-left: 8px }
-.split-panes .cm-editor .cm-content { padding: 4px var(--inset) 28vh 0 }
+.split-panes .cm-editor .cm-content { padding: 4px var(--inset) var(--scroll-space) 0 }
 .split-panes .rich { padding: 4px var(--inset) 0; overflow: auto }
 .split-panes .rich, .split-panes .cm-scroller { overflow-anchor: none; overscroll-behavior: contain }
 .split-panes .prose { font-size: 15px }
@@ -681,7 +686,7 @@ article.split { overflow: hidden; padding: 0; --inset: clamp(14px, 2.5cqw, 34px)
   color: var(--body);
   caret-color: var(--accent);
   overflow-wrap: anywhere;
-  padding-bottom: 28vh;
+  padding-bottom: var(--scroll-space, 0);
 }
 .prose span, .prose strong { display: inline; white-space: inherit; overflow: visible }
 .prose > *, .prose [data-type="detailsContent"] > * { margin: 0 0 .9em }
@@ -746,16 +751,67 @@ article.split { overflow: hidden; padding: 0; --inset: clamp(14px, 2.5cqw, 34px)
   content: '';
   position: absolute;
   inset: var(--drop-top) 0 auto;
-  height: 2px;
-  background: var(--accent);
+  border-top: 2px solid var(--accent);
   pointer-events: none;
 }
 .prose[style*="--drop-top"] ~ .prosemirror-dropcursor-block { display: none }
-.drag-handle { display: flex; align-items: center; padding-right: 4px; height: 32px }
-.drag-handle button { padding: 4px; color: var(--subtle); border-radius: var(--radius-xs) }
-.drag-handle button:hover { color: var(--body) }
+.prose[contenteditable=true]::before {
+  content: '';
+  position: absolute;
+  inset: 0 100% var(--scroll-space) -56px;
+  user-select: none;
+  cursor: default;
+}
+.drag-handle {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding-right: 4px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.drag-handle button {
+  position: relative;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--radius-xs);
+  color: color-mix(in srgb, var(--text) 48%, var(--canvas));
+}
+.drag-handle svg { pointer-events: none }
 .drag-handle button:last-child { cursor: grab }
+.drag-handle button:last-child[draggable=true] { -webkit-user-drag: element }
 .drag-handle button:last-child:active { cursor: grabbing }
+.drag-handle button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--body) }
+.drag-handle button:active, .drag-handle button[aria-expanded=true] { color: var(--accent); background: var(--tint) }
+.drag-handle[data-dragging=true] { opacity: 0 }
+.drag-handle button span {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: light-dark(#27282a, #090a0b);
+  color: white;
+  font-size: 12px;
+  line-height: 1.55;
+  box-shadow: 0 3px 8px var(--shadow);
+  pointer-events: none;
+  opacity: 0;
+}
+.drag-handle small { display: block; color: #ffffffbf; font-size: inherit }
+.drag-handle:not(:has([aria-expanded=true])) button:is(:hover, :focus-visible):not(:active) span {
+  opacity: 1;
+  transition: opacity var(--feedback) 400ms;
+}
+.block-target {
+  position: absolute;
+  inset-inline: -4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  pointer-events: none;
+}
 .editor-popup {
   position: fixed;
   z-index: 12;
@@ -775,15 +831,70 @@ article.split { overflow: hidden; padding: 0; --inset: clamp(14px, 2.5cqw, 34px)
 .bubble button { gap: 4px; padding: 4px; min-height: 32px; min-width: 28px; justify-content: center; white-space: nowrap }
 .bubble button svg:nth-child(2) { width: 12px }
 .bubble button[aria-pressed=true] { color: var(--accent); background: var(--tint) }
-.command-list { width: 192px; overflow-y: auto; max-height: min(360px, var(--available-height, 44vh) - 10px); overscroll-behavior: contain }
-.command-list > div { color: var(--muted); font-size: 12px; padding: 8px }
-.command-list button { width: 100%; padding: 8px 12px; gap: 12px }
-.command-list button[data-selected=true] { background: var(--tint); color: var(--text) }
-.command-list button[data-selected=true] svg { color: var(--accent) }
-.command-list small { margin-left: auto; color: var(--subtle); font-size: 12px }
+.editor-popup:has(.block-commands) {
+  display: flex;
+  flex-direction: column;
+  max-height: min(544px, round(down, var(--available-height, 56vh), 4px));
+  overflow: hidden;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--line), 0 2px 5px var(--shadow), 0 10px 32px var(--shadow);
+}
+.block-commands {
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  max-width: 100%;
+  min-height: 0;
+  color: var(--body);
+}
+.block-commands[data-compact=true] { width: 180px }
+.command-search, .command-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--subtle);
+}
+.command-heading { font-size: 13px; font-weight: 500 }
+.command-heading button { margin-left: -4px; padding: 4px; border-radius: var(--radius-xs) }
+.command-heading button:hover { color: var(--text) }
+.command-search input { font-size: 14px; color: var(--text) }
+.command-list { outline: none; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 4px }
+.command-list p { text-align: center; padding: 20px; color: var(--muted); font-size: 13px }
+.command-group { color: var(--subtle); font-size: 12px; font-weight: 500; line-height: 16px; padding: 4px 8px }
+.command-list > div + div .command-group, .command-list > div:has([data-danger=true]) {
+  margin-top: 4px;
+  box-shadow: inset 0 1px var(--line);
+}
+.command-list > div:has([data-danger=true]) { padding-top: 4px }
+.command-list button {
+  width: 100%;
+  height: 32px;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+}
+.command-list button span { display: grid; place-items: center; color: var(--muted) }
+.block-commands[data-compact=true] .command-heading { height: 28px; font-size: 12px }
+.block-commands[data-compact=true] .command-list button { height: 28px; font-size: 13px }
+.block-commands[data-compact=false] .command-list button span { width: 24px; height: 24px }
+.command-list button > svg, .command-list small { margin-left: auto; color: var(--subtle) }
+.command-list small { font: 12px "SFMono-Regular", Menlo, Consolas, monospace }
+.command-list button[aria-current=true] > svg { color: var(--accent) }
+.command-list button:hover { background: transparent }
+.command-list button[data-selected=true] { background: color-mix(in srgb, var(--text) 7%, transparent) }
+.command-list button:active { background: var(--surface) }
+.command-list button[data-danger=true], .command-list button[data-danger=true] span { color: var(--danger) }
+.command-list button[data-danger=true][data-selected=true] { background: color-mix(in srgb, var(--danger) 9%, transparent) }
 .address-form { padding: 4px; gap: 8px }
 .address-form label { display: flex; align-items: center; gap: 8px; padding-left: 4px; color: var(--muted); white-space: nowrap; font-size: 12px }
-.address-form input { width: min(190px, 42vw); background: var(--surface); padding: 8px; border-radius: var(--radius-xs); color: var(--body); font-size: 13px }
+.address-form input { width: min(192px, 42vw); background: var(--surface); padding: 8px; border-radius: var(--radius-xs); color: var(--body); font-size: 13px }
 .address-form .primary { padding: 8px; margin: 0 }
 main footer {
   justify-content: space-between;
