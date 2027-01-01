@@ -41,7 +41,7 @@ export default function WorkspaceSettings({ files, onSwitch }: Props) {
   return <section className="workspace-settings" id="settings-workspaces" role="tabpanel" aria-labelledby="tab-workspaces">
     <div className="workspace-settings-heading">
       <h1>工作区</h1>
-      <button disabled={busy || !window.sprig} onClick={() => update({ type: 'add' })}><Plus />添加工作区</button>
+      <button className="primary" disabled={busy || !window.sprig} onClick={() => update({ type: 'add' })}><Plus />添加工作区</button>
     </div>
     {group(available)}
     {group(missing, '已失效')}

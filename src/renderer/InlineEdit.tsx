@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { VirtualElement } from '@floating-ui/dom'
 import { positionPopup } from './ui/position-popup'
 import { diffChars } from 'diff'
-import { ArrowUp, Check, Sparkles, X } from 'kubai-icons-react/line'
+import { ArrowUp, Check, Feather, X } from 'kubai-icons-react/line'
 import ModelPicker, { type Models } from './ModelPicker'
 import { useGeneration } from './useGeneration'
 
@@ -66,7 +66,7 @@ export default function InlineEdit({ target, close, models }: {
 
   return <div ref={ref} className="editor-popup inline-edit" role="dialog" aria-label="AI 选区编辑">
     <div className="edit-row">
-      <strong><Sparkles size={16} />{running ? '正在改写…' : result ? '对比修改' : '修改选区'}</strong>
+      <strong><Feather size={16} />{running ? '正在改写…' : result ? '对比修改' : '修改选区'}</strong>
       {!running && !result && Object.entries(actions).map(([name, instruction]) =>
         <button key={name} disabled={models.loading} onClick={() => edit(instruction)}>{name}</button>)}
       {running ? <button onClick={cancel}>停止</button> : <button title="关闭" onClick={close}><X /></button>}

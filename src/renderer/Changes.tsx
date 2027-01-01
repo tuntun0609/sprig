@@ -1,6 +1,6 @@
 import { createContext, Fragment, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { diffChars } from 'diff'
-import { ArrowDown, ArrowUp, Check, Columns2, Rows as RowsIcon, Save, Sparkles, X } from 'kubai-icons-react/line'
+import { ArrowDown, ArrowUp, Check, Columns2, FileDiff, Rows as RowsIcon, Save, X } from 'kubai-icons-react/line'
 import type { Proposal } from '../ai'
 import { FileReference } from './ChatFiles'
 import { Diff } from './InlineEdit'
@@ -127,8 +127,8 @@ export default function Changes({ review }: { review: Review }) {
 
   return <>
     <div className="markdown-toolbar changes-toolbar">
-      <button title="保存到原文件" disabled={disabled || !dirty} onClick={save}><Save /></button>
-      <strong><Sparkles size={16} />{summary(review)}</strong>
+      <button className="save" title="保存到原文件" disabled={disabled || !dirty} onClick={save}><Save /></button>
+      <strong><FileDiff size={16} />{summary(review)}</strong>
       <div className="change-nav">
         <button title="上一处更改" disabled={blocks.length < 2} onClick={() => jump(current - 1)}><ArrowUp /></button>
         <span>{current + 1} / {blocks.length}</span>

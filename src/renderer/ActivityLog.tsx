@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Brain, ChevronRight, FileText, ListChecks, MessageSquare, Search, Sparkles, Wrench } from 'kubai-icons-react/line'
+import { Brain, ChevronRight, FileText, ListChecks, MessageCircleReply, MessageSquare, Search, Wrench } from 'kubai-icons-react/line'
 import type { Activity, Step } from '../ai'
 import { FileReference } from './ChatFiles'
 
-const icons = { search: Search, read: FileText, thinking: Brain, plan: ListChecks, note: MessageSquare, tool: Wrench, reply: Sparkles }
+const icons = { search: Search, read: FileText, thinking: Brain, plan: ListChecks, note: MessageSquare, tool: Wrench, reply: MessageCircleReply }
 const labels = { inProgress: '运行中', completed: '已完成', failed: '失败', interrupted: '已停止' }
 
 function duration(ms: number) {

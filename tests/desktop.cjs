@@ -172,8 +172,13 @@ async function run(window, wc) {
   await open('审稿.md')
   await wc.insertText('新')
   await dirty()
-  await js(`document.querySelector('article:not([hidden]) input[aria-label="文档名称"]').select()`)
+  await js(`document.querySelector('.markdown-toolbar input[aria-label="文档名称"]').select()`)
   await wc.insertText('定稿')
+  for (const type of ['keyDown', 'keyUp']) {
+    await wc.debugger.sendCommand('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+  }
+  await wait('document.activeElement.ariaLabel === "草稿正文"')
+  assert.equal(await js('document.activeElement.firstElementChild.tagName'), 'H1')
   const unchanged = () => {
     assert.equal(read('审稿.md'), article)
     assert.equal(existsSync(join(folder, '定稿.md')), false)

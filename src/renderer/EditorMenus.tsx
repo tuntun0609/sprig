@@ -6,8 +6,8 @@ import { useEditorState, type ChainedCommands, type Editor } from '@tiptap/react
 import { BubbleMenu } from '@tiptap/react/menus'
 import { DragHandle } from '@tiptap/extension-drag-handle-react'
 import {
-  Bold, Check, ChevronDown, Code, GripVertical, Italic, Link, Pilcrow, Plus, RemoveFormatting,
-  Sparkles, Strikethrough, Trash, Underline, Unlink
+  Bold, Check, ChevronDown, Code, Feather, GripVertical, Italic, Link, Pilcrow, Plus, RemoveFormatting,
+  Strikethrough, Trash, Underline, Unlink
 } from 'kubai-icons-react/line'
 import { BlockCommands, blockType, matchingBlocks, type Action } from './BlockCommands'
 
@@ -258,7 +258,7 @@ export default function EditorMenus({ editor, onEdit }: { editor: Editor; onEdit
         (!state.selection.empty || editor.isActive('link') || editor.isActive('table'))}
       options={{ offset: 8, flip: { padding: 16 }, shift: { padding: 16 } }}>
       <div role="toolbar" aria-label="格式" onMouseDown={e => e.preventDefault()} hidden={!!menu}>
-        {selected && <button title="AI 修改选区" onClick={onEdit}><Sparkles />AI</button>}
+        {selected && <button title="AI 修改选区" onClick={onEdit}><Feather />AI</button>}
         {table ? <>
           <button onClick={() => editor.chain().focus().addRowAfter().run()}>加行</button>
           <button onClick={() => editor.chain().focus().addColumnAfter().run()}>加列</button>

@@ -2,9 +2,10 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import WorkspaceSwitcher from './WorkspaceSwitcher'
 import WorkspaceSettings from './WorkspaceSettings'
 import {
-  ArrowLeft, ArrowRight, Check, ChevronRight, Code, Columns2, FilePlus, Folder, FolderOpen, Hash,
-  Monitor, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilLine, Plus, Save, Search, Settings, Sparkles, Sun, X
+  ArrowLeft, ArrowRight, Check, ChevronRight, Code, Columns2, Feather, FileDiff, FilePlus, Folder, FolderOpen,
+  Monitor, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, PencilLine, Plus, Save, Search, Settings, Sun, X
 } from 'kubai-icons-react/line'
+import { WorkspaceIcon } from './WorkspaceIcon'
 import icon from './icon.svg'
 import Assistant from './Assistant'
 import Changes, { ChangesContext } from './Changes'
@@ -216,6 +217,13 @@ export default function App() {
     return article.current?.querySelector<HTMLElement>('.split-panes .cm-scroller') ?? article.current
   }
 
+  function switchMode(next: typeof modes[number]['label']) {
+    if (mode === next) return
+    const body = scrollPane()
+    if (body) progress.current = body.scrollTop / Math.max(1, body.scrollHeight - body.clientHeight)
+    files.setMode(next)
+  }
+
   useLayoutEffect(() => {
     const body = scrollPane()
     const id = tab?.id
@@ -391,14 +399,14 @@ export default function App() {
               return <Fragment key={item.id}>
                 <div className="file-tab" ref={current ? activeTab : null}>
                   <button role="tab" aria-selected={current} aria-controls={`document-${item.id}`} title={item.path}
-                    onClick={() => open(item.path)}><Hash /><span>{name}</span></button>
+                    onClick={() => open(item.path)}><span>{name}</span></button>
                   <button className="close-tab" title={`关闭 ${name}`} aria-label={`关闭 ${item.path}`}
                     data-dirty={unsaved} onClick={() => unsaved ? setLeaving(item.id) : files.close(item.id)}><X /></button>
                 </div>
                 {item.changes && <div className="file-tab" ref={reviewing ? activeTab : null}>
                   <button role="tab" aria-selected={reviewing} aria-controls={reviewing ? 'changes' : undefined}
                     title={`更改 · ${item.path}`} onClick={() => files.open(item.path, { proposal: item.changes })}>
-                    <Sparkles /><span>更改 · {name}</span>
+                    <FileDiff /><span>更改 · {name}</span>
                   </button>
                   <button className="close-tab" title="关闭更改" data-dirty="false"
                     onClick={() => files.closeReview(item.id)}><X /></button>
@@ -454,19 +462,26 @@ export default function App() {
         {left && <Divider side="left" />}
         {right && <Divider side="right" />}
         {tab && !preview && <div className="markdown-toolbar" role="toolbar" aria-label="Markdown 工具栏">
-          <button title="保存到原文件" disabled={busy || saving || !dirty} onClick={files.save}><Save /></button>
+          <div className="document-path">
+            <Folder size={16} />
+            <span title={path}>{path.split('/').at(-2) ?? workspace?.name}</span>
+            <ChevronRight size={12} />
+            <input aria-label="文档名称" title={path} placeholder="未命名草稿" readOnly={busy}
+              value={tab.draft.title} onChange={e => files.update({ title: e.target.value })}
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                article.current?.querySelector<HTMLElement>('[contenteditable=true]')?.focus()
+              }} />
+          </div>
           {selection?.replace && <button className="ai-edit" title="AI 修改选区" onClick={editSelection}>
-            <Sparkles />改写
+            <Feather />改写
           </button>}
+          <button className="save" title="保存到原文件" disabled={busy || saving || !dirty} onClick={files.save}><Save /></button>
           <div className="modes view-modes" role="group" aria-label="Markdown 视图">
             {modes.map(({ label, icon: Icon }) => (
               <button key={label} title={label} aria-label={label} aria-pressed={mode === label}
-                onClick={() => {
-                  if (mode === label) return
-                  const body = scrollPane()!
-                  progress.current = body.scrollTop / Math.max(1, body.scrollHeight - body.clientHeight)
-                  files.setMode(label)
-                }}><Icon /></button>
+                onClick={() => switchMode(label)}><Icon /><span>{label}</span></button>
             ))}
           </div>
         </div>}
@@ -480,20 +495,8 @@ export default function App() {
         </div>}
         {tabs.map(item => {
           const current = item === tab && !preview
-          const folder = item.path.split('/').at(-2) ?? workspace?.name
           return <article key={item.id} id={`document-${item.id}`} role="tabpanel" aria-label={item.path}
             ref={current ? article : null} hidden={!current} className={item.mode === '分屏' ? 'split' : undefined}>
-            <div className="document-path">
-              <Folder size={16} />
-              <span title={item.path}>{folder}</span>
-              <ChevronRight size={12} />
-              <input aria-label="文档名称" placeholder="未命名草稿" readOnly={busy}
-                value={item.draft.title} onChange={e => files.update({ title: e.target.value })}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing)
-                    article.current?.querySelector<HTMLElement>('[contenteditable=true]')?.focus()
-                }} />
-            </div>
             {item.sourceOnly && <p className="source-hint" role="status">为保留原文格式，已切换到源码模式。</p>}
             <MarkdownEditor key={item.revision} mode={item.mode} busy={busy || !current} text={item.draft.text}
               match={current ? match : undefined} onReveal={found => found ? setMatch(undefined) : files.setMode('源码')}
@@ -509,13 +512,15 @@ export default function App() {
           </footer>
         ) : (
           <div className="empty">
-            <img src={icon} width={48} height={48} alt="" />
+            {workspace ? <WorkspaceIcon item={workspace} /> : <img src={icon} width={40} height={40} alt="" />}
             <h2 title={workspace?.root}>{workspace?.name ?? (busy ? '正在打开工作区…' : '未打开工作区')}</h2>
-            {workspace && <button className="primary" disabled={busy} onClick={() => open('', true)}>
-              <FilePlus />新建文档
-            </button>}
-            <button className={workspace ? undefined : 'primary'} disabled={busy || saving || !window.sprig}
-              onClick={() => chooseWorkspace('browse')}><FolderOpen />打开文件夹…</button>
+            <div className="empty-actions">
+              {workspace && <button className="primary" disabled={busy} onClick={() => open('', true)}>
+                <FilePlus />新建文档
+              </button>}
+              <button className={workspace ? undefined : 'primary'} disabled={busy || saving || !window.sprig}
+                onClick={() => chooseWorkspace('browse')}><FolderOpen />打开文件夹…</button>
+            </div>
           </div>
         )}
       </main>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  AlignLeft, ArrowUp, AtSign, FileSearch, FileText, History, Lightbulb, List,
-  PencilLine, Plus, Quote, Scissors, Sparkles, SpellCheck, Square, TextQuote, X
+  AlignLeft, ArrowUp, AtSign, Feather, FileSearch, FileText, History, Lightbulb, List,
+  PencilLine, Plus, Quote, Scissors, SpellCheck, Square, TextQuote, X
 } from 'kubai-icons-react/line'
 import ModelPicker, { type Models } from './ModelPicker'
 import type { Editor } from '@tiptap/react'
@@ -55,7 +55,7 @@ function syncChats(threadId: string, change: 'updated' | 'deleted', source?: str
 }
 
 const selectionActions = [
-  { icon: Sparkles, label: '润色', prompt: '请润色选中的文字，保留原意，让表达更自然。' },
+  { icon: Feather, label: '润色', prompt: '请润色选中的文字，保留原意，让表达更自然。' },
   { icon: Scissors, label: '精简', prompt: '请精简选中的文字，保留核心信息。' },
   { icon: AlignLeft, label: '扩写', prompt: '请扩写选中的文字，补充具体细节。' }
 ]
@@ -225,7 +225,7 @@ export default function Assistant({ models, visible, documentKey, currentPath, h
         resume={resume} onDeleted={id => syncChats(id, 'deleted')} />}
       <div className="current-chat" hidden={showHistory}>
         <header>
-          <strong><Sparkles size={16} />AI 对话</strong>
+          <strong>AI 对话</strong>
           <button title="历史会话" aria-label="历史会话" disabled={running || connecting} onClick={() => setShowHistory(true)}><History /></button>
           <button title="新建对话" disabled={running || connecting} onClick={() => {
             localStorage.removeItem(key.current)
